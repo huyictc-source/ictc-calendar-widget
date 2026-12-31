@@ -438,7 +438,7 @@ mod tests {
             .unwrap();
         }
         let report = enforce_plan_limits(&db, &Plan::Free).unwrap();
-        assert_eq!(report.hidden_widgets, 4); // 6 seeded -> 2 remain visible
+        assert_eq!(report.hidden_widgets, 5); // 7 seeded -> 2 remain visible
         assert_eq!(report.hidden_sticky_notes, 1); // 2 pinned -> 1 remains pinned
         assert_eq!(report.paused_sync_sources, 1);
         assert_eq!(db.list_notes().unwrap().len(), 2); // Zero data deleted!

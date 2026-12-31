@@ -73,6 +73,37 @@
   background: linear-gradient(135deg, #0F766E 0%, #115E59 55%, #134E4A 100%);
 }
 
+[data-theme='tet2027'] .hero-teal-gradient {
+  background: linear-gradient(135deg, #991B1B 0%, #DC2626 52%, #D97706 100%);
+}
+
+@keyframes maiFall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(26px, 50vh, 0) rotate(180deg);
+  }
+  90% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-18px, 105vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.mai-fall {
+  animation-name: maiFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
 @keyframes fadeSlideUp {
   from {
     opacity: 0;

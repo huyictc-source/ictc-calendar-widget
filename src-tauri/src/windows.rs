@@ -8,6 +8,7 @@ pub fn open_or_sync_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result
     if let Some(win) = app.get_webview_window(&label) {
         if cfg.visible {
             let _ = win.set_always_on_top(cfg.always_on_top);
+            let _ = win.set_ignore_cursor_events(cfg.locked);
             let _ = win.show();
             let _ = win.emit("widget-config-updated", cfg);
         } else {
@@ -32,6 +33,8 @@ pub fn open_or_sync_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result
         .resizable(true)
         .build()
         .map_err(|e| format!("Không thể tạo cửa sổ widget {label}: {e}"))?;
+
+    let _ = win.set_ignore_cursor_events(cfg.locked);
 
     let app_clone = app.clone();
     let wid = cfg.widget_id.clone();
@@ -105,5 +108,30 @@ pub fn open_alarm_popup(app: &AppHandle, alarm: &DueAlarm) -> Result<(), String>
         .resizable(false)
         .build()
         .map_err(|e| format!("Không thể mở cửa sổ báo thức: {e}"))?;
+    Ok(())
+}
+
+pub fn toggle_quick_capture_window(app: &AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("quick-capture") {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.hide();
+        } else {
+            let _ = win.center();
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, "quick-capture", WebviewUrl::App("index.html#/quick-capture".into()))
+        .title("Nhập nhanh — ICTC Calendar Widget")
+        .inner_size(580.0, 148.0)
+        .center()
+        .decorations(false)
+        .transparent(true)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .resizable(false)
+        .build()
+        .map_err(|e| format!("Không thể mở thanh nhập nhanh: {e}"))?;
     Ok(())
 }

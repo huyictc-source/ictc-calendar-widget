@@ -160,7 +160,17 @@ impl Database {
                 height INTEGER NOT NULL DEFAULT 340,
                 opacity REAL NOT NULL DEFAULT 0.95,
                 always_on_top INTEGER NOT NULL DEFAULT 0,
+                locked INTEGER NOT NULL DEFAULT 0,
                 settings_json TEXT NOT NULL DEFAULT '{}'
+            );
+
+            CREATE TABLE IF NOT EXISTS attachments (
+                id TEXT PRIMARY KEY,
+                target_type TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                created_at TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS license_state (
@@ -183,8 +193,9 @@ impl Database {
         .map_err(|e| format!("Migration failed: {e}"))?;
 
         let now = Utc::now().to_rfc3339();
-        // Ensure snoozed_until column exists on upgraded DBs
+        // Ensure upgraded DB columns exist
         let _ = conn.execute("ALTER TABLE reminder_logs ADD COLUMN snoozed_until TEXT", []);
+        let _ = conn.execute("ALTER TABLE widget_configs ADD COLUMN locked INTEGER NOT NULL DEFAULT 0", []);
         conn.execute(
             "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (1, ?1)",
             params![now],
@@ -198,20 +209,21 @@ impl Database {
         )
         .map_err(|e| e.to_string())?;
 
-        // Seed 6 core desktop widgets
+        // Seed 7 core desktop widgets (including Dynamic Pill)
         let defaults = [
-            ("widget-calendar-day", "calendar-day", "Lịch Ngày", 40, 40, 280, 240),
-            ("widget-calendar-month", "calendar-month", "Lịch Tháng", 340, 40, 340, 360),
-            ("widget-today-hub", "today-hub", "Lịch & Việc hôm nay", 700, 40, 340, 400),
-            ("widget-sticky-note-1", "sticky-note", "Ghi chú nổi", 40, 300, 280, 260),
-            ("widget-pomodoro", "pomodoro", "Pomodoro Tập trung", 340, 420, 280, 220),
-            ("widget-countdown", "countdown", "Đếm ngược Deadline", 640, 460, 300, 200),
+            ("widget-dynamic-pill", "dynamic-pill", "Thanh Dynamic Pill (Họp sắp tới)", 480, 14, 410, 62, 1),
+            ("widget-calendar-day", "calendar-day", "Lịch Ngày", 40, 40, 280, 240, 0),
+            ("widget-calendar-month", "calendar-month", "Lịch Tháng", 340, 40, 340, 360, 0),
+            ("widget-today-hub", "today-hub", "Lịch & Việc hôm nay", 700, 40, 340, 400, 0),
+            ("widget-sticky-note-1", "sticky-note", "Ghi chú nổi", 40, 300, 280, 260, 0),
+            ("widget-pomodoro", "pomodoro", "Pomodoro Tập trung", 340, 420, 280, 220, 0),
+            ("widget-countdown", "countdown", "Đếm ngược Deadline", 640, 460, 300, 200, 0),
         ];
-        for (id, wtype, title, x, y, w, h) in defaults {
+        for (id, wtype, title, x, y, w, h, top) in defaults {
             conn.execute(
-                "INSERT OR IGNORE INTO widget_configs (widget_id, widget_type, title, visible, x, y, width, height, opacity, always_on_top, settings_json)
-                 VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, 0.95, 0, '{}')",
-                params![id, wtype, title, x, y, w, h],
+                "INSERT OR IGNORE INTO widget_configs (widget_id, widget_type, title, visible, x, y, width, height, opacity, always_on_top, locked, settings_json)
+                 VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, 0.95, ?8, 0, '{}')",
+                params![id, wtype, title, x, y, w, h, top],
             )
             .map_err(|e| e.to_string())?;
         }
@@ -523,7 +535,7 @@ impl Database {
     pub fn list_widgets(&self) -> Result<Vec<WidgetConfig>, String> {
         let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
         let mut stmt = conn
-            .prepare("SELECT widget_id, widget_type, title, visible, x, y, width, height, opacity, always_on_top, settings_json FROM widget_configs ORDER BY widget_id ASC")
+            .prepare("SELECT widget_id, widget_type, title, visible, x, y, width, height, opacity, always_on_top, locked, settings_json FROM widget_configs ORDER BY widget_id ASC")
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| {
@@ -538,7 +550,8 @@ impl Database {
                     height: r.get(7)?,
                     opacity: r.get(8)?,
                     always_on_top: r.get::<_, i32>(9)? != 0,
-                    settings_json: r.get(10)?,
+                    locked: r.get::<_, i32>(10)? != 0,
+                    settings_json: r.get(11)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -548,19 +561,84 @@ impl Database {
     pub fn upsert_widget(&self, w: &WidgetConfig) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
         conn.execute(
-            "INSERT INTO widget_configs (widget_id, widget_type, title, visible, x, y, width, height, opacity, always_on_top, settings_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+            "INSERT INTO widget_configs (widget_id, widget_type, title, visible, x, y, width, height, opacity, always_on_top, locked, settings_json)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
              ON CONFLICT(widget_id) DO UPDATE SET
                 title=excluded.title, visible=excluded.visible, x=excluded.x, y=excluded.y,
                 width=excluded.width, height=excluded.height, opacity=excluded.opacity,
-                always_on_top=excluded.always_on_top, settings_json=excluded.settings_json",
+                always_on_top=excluded.always_on_top, locked=excluded.locked, settings_json=excluded.settings_json",
             params![
                 w.widget_id, w.widget_type, w.title, w.visible as i32,
-                w.x, w.y, w.width, w.height, w.opacity, w.always_on_top as i32, w.settings_json
+                w.x, w.y, w.width, w.height, w.opacity, w.always_on_top as i32, w.locked as i32, w.settings_json
             ],
         )
         .map_err(|e| e.to_string())?;
         Ok(())
+    }
+
+    // --- ATTACHMENTS ---
+    pub fn list_attachments(&self, target_type: &str, target_id: &str) -> Result<Vec<AttachmentItem>, String> {
+        let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+        let mut stmt = conn
+            .prepare("SELECT id, target_type, target_id, file_name, file_path, created_at FROM attachments WHERE target_type=?1 AND target_id=?2 ORDER BY created_at DESC")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![target_type, target_id], |r| {
+                Ok(AttachmentItem {
+                    id: r.get(0)?,
+                    target_type: r.get(1)?,
+                    target_id: r.get(2)?,
+                    file_name: r.get(3)?,
+                    file_path: r.get(4)?,
+                    created_at: r.get(5)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    }
+
+    pub fn add_attachment(&self, item: &AttachmentItem) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+        conn.execute(
+            "INSERT INTO attachments (id, target_type, target_id, file_name, file_path, created_at) VALUES (?1,?2,?3,?4,?5,?6)",
+            params![item.id, item.target_type, item.target_id, item.file_name, item.file_path, item.created_at],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn delete_attachment(&self, id: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+        conn.execute("DELETE FROM attachments WHERE id=?1", params![id])
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    // --- OVERDUE TASK ROLLOVER (Daily Briefing 1-click) ---
+    pub fn rollover_overdue_tasks(&self, today_ymd: &str) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+        let mut stmt = conn
+            .prepare("SELECT id, due_at FROM tasks WHERE deleted_at IS NULL AND status != 'done' AND due_at IS NOT NULL AND substr(due_at, 1, 10) < ?1")
+            .map_err(|e| e.to_string())?;
+        let overdue: Vec<(String, String)> = stmt
+            .query_map(params![today_ymd], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        drop(stmt);
+
+        let now = Utc::now().to_rfc3339();
+        let count = overdue.len();
+        for (id, old_due) in overdue {
+            let time_part = if old_due.len() >= 19 { &old_due[10..19] } else { "T17:00:00" };
+            let new_due = format!("{today_ymd}{time_part}");
+            conn.execute(
+                "UPDATE tasks SET due_at=?1, updated_at=?2 WHERE id=?3",
+                params![new_due, now, id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        Ok(count)
     }
 
     // --- SETTINGS ---

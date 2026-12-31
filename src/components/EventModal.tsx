@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Trash2, X } from 'lucide-react';
 import type { CalendarEvent } from '../types/models';
+import { AttachmentSection } from './AttachmentSection';
 
 interface EventModalProps {
   initial?: CalendarEvent | null;
@@ -274,6 +275,14 @@ export function EventModal({
               className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm disabled:opacity-60"
             />
           </div>
+
+          {initial && (
+            <AttachmentSection
+              targetType="event"
+              targetId={initial.id}
+              readOnly={isReadOnly}
+            />
+          )}
 
           {error && <p className="text-xs font-medium text-[var(--color-destructive)]">{error}</p>}
 

@@ -14,6 +14,7 @@ import {
 import { api } from '../lib/tauri';
 import type { TaskChecklistItem, TaskItem } from '../types/models';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { AttachmentSection } from '../components/AttachmentSection';
 
 interface TasksViewProps {
   tasks: TaskItem[];
@@ -519,6 +520,8 @@ export function TasksView({ tasks, onRefresh, onNotify }: TasksViewProps) {
                 </button>
               </div>
             </div>
+
+            <AttachmentSection targetType="task" targetId={selectedTask.id} />
 
             <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border)]">
               <button

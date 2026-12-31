@@ -16,11 +16,13 @@ import { parseVietnameseQuickAdd, type ParsedQuickItem } from '../lib/nlpVietnam
 
 export type HubTab = 'calendar' | 'tasks' | 'sync' | 'widgets' | 'settings';
 
+export type ResolvedTheme = 'light' | 'dark' | 'tet2027';
+
 interface AppShellProps {
   activeTab: HubTab;
   onSelectTab: (tab: HubTab) => void;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
+  theme: ResolvedTheme;
+  onSelectTheme: (theme: ResolvedTheme) => void;
   license: LicenseStatusResponse | null;
   customOrgLogo: string;
   onQuickAdd: (parsed: ParsedQuickItem) => void;
@@ -46,7 +48,7 @@ export function AppShell({
   activeTab,
   onSelectTab,
   theme,
-  onToggleTheme,
+  onSelectTheme,
   license,
   customOrgLogo,
   onQuickAdd,
@@ -121,7 +123,7 @@ export function AppShell({
               >
                 {plan === 'enterprise' ? 'Enterprise' : plan.toUpperCase()}
               </span>
-              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.0.0</span>
+              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.1.0</span>
             </div>
           </div>
         </div>
@@ -191,29 +193,41 @@ export function AppShell({
 
         {/* Theme Switcher & Shortcuts Footer */}
         <div className="border-t border-[var(--color-border)] p-3 space-y-2">
-          <div className="flex items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-1 text-xs">
+          <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-1 text-[11px]">
             <button
               type="button"
-              onClick={() => theme === 'dark' && onToggleTheme()}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 font-medium transition-colors ${
+              onClick={() => onSelectTheme('tet2027')}
+              className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-semibold transition-colors ${
+                theme === 'tet2027'
+                  ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[var(--shadow-xs)]'
+                  : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <span>Xuân 27</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTheme('light')}
+              className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-semibold transition-colors ${
                 theme === 'light'
                   ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
                   : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
               }`}
             >
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              <Sun className="h-3 w-3" aria-hidden="true" />
               <span>Sáng</span>
             </button>
             <button
               type="button"
-              onClick={() => theme === 'light' && onToggleTheme()}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 font-medium transition-colors ${
+              onClick={() => onSelectTheme('dark')}
+              className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-semibold transition-colors ${
                 theme === 'dark'
                   ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
                   : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
               }`}
             >
-              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              <Moon className="h-3 w-3" aria-hidden="true" />
               <span>Tối</span>
             </button>
           </div>

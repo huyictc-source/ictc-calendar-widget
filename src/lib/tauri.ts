@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
   AppSettings,
+  AttachmentItem,
   CalendarEvent,
   CountdownItem,
   DayCalendarInfo,
@@ -160,6 +161,22 @@ export const api = {
   exportEventsIcs: (): Promise<string> => invoke('cmd_export_events_ics'),
   writeTextFile: (path: string, content: string): Promise<void> =>
     invoke('cmd_write_text_file', { path, content }),
+
+  // Attachments & v1.1 Pro features
+  listAttachments: (targetType: 'event' | 'task', targetId: string): Promise<AttachmentItem[]> =>
+    isTauri() ? invoke('cmd_list_attachments', { targetType, targetId }) : Promise.resolve([]),
+  addAttachment: (item: AttachmentItem): Promise<void> =>
+    isTauri() ? invoke('cmd_add_attachment', { item }) : Promise.resolve(),
+  deleteAttachment: (id: string): Promise<void> =>
+    isTauri() ? invoke('cmd_delete_attachment', { id }) : Promise.resolve(),
+  rolloverOverdueTasks: (): Promise<number> =>
+    isTauri() ? invoke('cmd_rollover_overdue_tasks') : Promise.resolve(0),
+  openPathOrUrl: (target: string): Promise<void> =>
+    isTauri()
+      ? invoke('cmd_open_path_or_url', { target })
+      : (window.open(target, '_blank'), Promise.resolve()),
+  toggleQuickCapture: (): Promise<void> =>
+    isTauri() ? invoke('cmd_toggle_quick_capture') : Promise.resolve(),
 
   // Alarms
   getPendingAlarms: (): Promise<DueAlarm[]> =>

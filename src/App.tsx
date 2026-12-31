@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { listen } from '@tauri-apps/api/event';
-import { AppShell, type HubTab } from './components/AppShell';
+import { AppShell, type HubTab, type ResolvedTheme } from './components/AppShell';
+import { DailyBriefingBar } from './components/DailyBriefingBar';
 import { OnboardingModal } from './components/OnboardingModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { Tet2027Overlay } from './components/Tet2027Overlay';
 import { ToastStack, type ToastMessage } from './components/Toast';
+import { QuickCaptureWindow } from './windows/QuickCaptureWindow';
 import { api, isTauri } from './lib/tauri';
 import type { ParsedQuickItem } from './lib/nlpVietnamese';
 import type {
@@ -31,6 +34,9 @@ function parseHashRoute() {
   if (parts[0] === 'alarm') {
     return { kind: 'alarm' as const, alarmId: parts[1] };
   }
+  if (parts[0] === 'quick-capture') {
+    return { kind: 'quick-capture' as const };
+  }
   return { kind: 'hub' as const };
 }
 
@@ -47,7 +53,7 @@ export default function App() {
   );
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [settings, setSettings] = useState<AppSettings>({
-    theme: 'light',
+    theme: 'tet2027',
     autostart: false,
     minimizeToTray: true,
     soundEnabled: true,
@@ -135,10 +141,12 @@ export default function App() {
   const systemDark =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  const resolvedTheme: 'light' | 'dark' =
-    settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
-      ? 'dark'
-      : 'light';
+  const resolvedTheme: ResolvedTheme =
+    settings.theme === 'tet2027'
+      ? 'tet2027'
+      : settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
+        ? 'dark'
+        : 'light';
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
@@ -155,6 +163,10 @@ export default function App() {
 
   if (route.kind === 'alarm') {
     return <AlarmPopupWindow alarmId={route.alarmId} />;
+  }
+
+  if (route.kind === 'quick-capture') {
+    return <QuickCaptureWindow />;
   }
 
   const handleQuickAdd = async (parsed: ParsedQuickItem) => {
@@ -223,10 +235,10 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         theme={resolvedTheme}
-        onToggleTheme={() =>
+        onSelectTheme={(nextTheme) =>
           handleSaveSettings({
             ...settings,
-            theme: resolvedTheme === 'dark' ? 'light' : 'dark',
+            theme: nextTheme,
           })
         }
         license={license}
@@ -251,6 +263,33 @@ export default function App() {
               Cập nhật ngay
             </button>
           </div>
+        )}
+
+        {resolvedTheme === 'tet2027' && (
+          <div className="hero-teal-gradient mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-white shadow-[var(--shadow-card)]">
+            <div className="flex items-center gap-2.5 text-xs">
+              <span className="rounded-full bg-amber-300 px-2.5 py-0.5 font-heading font-bold text-red-900">
+                XUÂN 2027
+              </span>
+              <span className="font-heading font-bold tracking-wide">
+                Chúc Mừng Năm Mới 2027 — Xuân Đinh Mùi • An Khang Thịnh Vượng & Vạn Sự Như Ý
+              </span>
+            </div>
+            <span className="text-[11px] font-medium text-amber-200">
+              ICTC Calendar Widget • Phiên bản Chào Xuân 2027
+            </span>
+          </div>
+        )}
+
+        {(activeTab === 'calendar' || activeTab === 'tasks') && (
+          <DailyBriefingBar
+            events={events}
+            tasks={tasks}
+            onRolledOver={async (count) => {
+              await refreshAll();
+              notify('success', `Đã dời ${count} việc tồn quá hạn sang hôm nay.`);
+            }}
+          />
         )}
 
         {activeTab === 'calendar' && (
@@ -278,6 +317,7 @@ export default function App() {
           />
         )}
       </AppShell>
+      {resolvedTheme === 'tet2027' && <Tet2027Overlay />}
       <ToastStack
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}

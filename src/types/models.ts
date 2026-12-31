@@ -83,6 +83,7 @@ export interface CountdownItem {
 export interface WidgetConfig {
   widgetId: string;
   widgetType:
+    | 'dynamic-pill'
     | 'calendar-day'
     | 'calendar-month'
     | 'today-hub'
@@ -97,13 +98,23 @@ export interface WidgetConfig {
   height: number;
   opacity: number;
   alwaysOnTop: boolean;
+  locked: boolean;
   settingsJson: string;
+}
+
+export interface AttachmentItem {
+  id: string;
+  targetType: 'event' | 'task';
+  targetId: string;
+  fileName: string;
+  filePath: string;
+  createdAt: string;
 }
 
 export interface SyncSource {
   id: string;
   name: string;
-  provider: 'ictc_api' | 'ictc_ics' | 'ictc_demo';
+  provider: 'ictc_api' | 'ictc_ics' | 'ictc_demo' | 'google_ics';
   endpointUrl: string;
   hasToken: boolean;
   authToken?: string;
@@ -153,7 +164,7 @@ export interface LicenseStatusResponse {
 }
 
 export interface AppSettings {
-  theme: 'light' | 'dark' | 'system';
+  theme: 'light' | 'dark' | 'system' | 'tet2027';
   autostart: boolean;
   minimizeToTray: boolean;
   soundEnabled: boolean;

@@ -313,6 +313,70 @@ fn cmd_write_text_file(path: String, content: String) -> Result<(), String> {
     std::fs::write(&path, content).map_err(|e| format!("Không thể lưu file ({path}): {e}"))
 }
 
+#[tauri::command]
+fn cmd_list_attachments(
+    db: State<Database>,
+    target_type: String,
+    target_id: String,
+) -> Result<Vec<AttachmentItem>, String> {
+    db.list_attachments(&target_type, &target_id)
+}
+
+#[tauri::command]
+fn cmd_add_attachment(
+    app: AppHandle,
+    db: State<Database>,
+    item: AttachmentItem,
+) -> Result<(), String> {
+    db.add_attachment(&item)?;
+    emit_data_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cmd_delete_attachment(app: AppHandle, db: State<Database>, id: String) -> Result<(), String> {
+    db.delete_attachment(&id)?;
+    emit_data_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cmd_rollover_overdue_tasks(app: AppHandle, db: State<Database>) -> Result<usize, String> {
+    let today = Local::now().format("%Y-%m-%d").to_string();
+    let count = db.rollover_overdue_tasks(&today)?;
+    emit_data_changed(&app);
+    Ok(count)
+}
+
+#[tauri::command]
+fn cmd_open_path_or_url(target: String) -> Result<(), String> {
+    let trimmed = target.trim();
+    if trimmed.is_empty() {
+        return Err("Đường dẫn trống.".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Không thể mở ({trimmed}): {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = trimmed;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+fn cmd_toggle_quick_capture(app: AppHandle) -> Result<(), String> {
+    windows::toggle_quick_capture_window(&app)
+}
+
 // --- ALARMS IPC ---
 #[tauri::command]
 fn cmd_get_pending_alarms(pending: State<PendingAlarms>) -> Vec<DueAlarm> {
@@ -415,6 +479,15 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        let _ = windows::toggle_quick_capture_window(app);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
@@ -440,9 +513,17 @@ pub fn run() {
 
             // System Tray setup
             let open_item = MenuItem::with_id(app, "open_hub", "Mở ICTC Calendar Widget", true, None::<&str>)?;
+            let quick_item = MenuItem::with_id(app, "quick_capture", "Nhập nhanh (Ctrl+Shift+Space)", true, None::<&str>)?;
             let toggle_widgets = MenuItem::with_id(app, "toggle_widgets", "Ẩn/Hiện tất cả Widget", true, None::<&str>)?;
+            let unlock_widgets = MenuItem::with_id(app, "unlock_widgets", "Mở khóa vị trí tất cả Widget", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Thoát hoàn toàn", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &toggle_widgets, &quit_item])?;
+            let menu = Menu::with_items(app, &[&open_item, &quick_item, &toggle_widgets, &unlock_widgets, &quit_item])?;
+
+            // Register Global Shortcut Ctrl+Shift+Space
+            {
+                use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                let _ = app.global_shortcut().register("CommandOrControl+Shift+Space");
+            }
 
             let _tray = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
@@ -453,6 +534,23 @@ pub fn run() {
                         if let Some(win) = app.get_webview_window("hub") {
                             let _ = win.show();
                             let _ = win.set_focus();
+                        }
+                    }
+                    "quick_capture" => {
+                        let _ = windows::toggle_quick_capture_window(app);
+                    }
+                    "unlock_widgets" => {
+                        if let Some(db) = app.try_state::<Database>() {
+                            if let Ok(widgets) = db.list_widgets() {
+                                for mut w in widgets {
+                                    if w.locked {
+                                        w.locked = false;
+                                        let _ = db.upsert_widget(&w);
+                                        let _ = windows::open_or_sync_widget_window(app, &w);
+                                    }
+                                }
+                                emit_data_changed(app);
+                            }
                         }
                     }
                     "toggle_widgets" => {
@@ -649,6 +747,12 @@ pub fn run() {
             cmd_import_backup_json,
             cmd_export_events_ics,
             cmd_write_text_file,
+            cmd_list_attachments,
+            cmd_add_attachment,
+            cmd_delete_attachment,
+            cmd_rollover_overdue_tasks,
+            cmd_open_path_or_url,
+            cmd_toggle_quick_capture,
             cmd_get_pending_alarms,
             cmd_snooze_alarm,
             cmd_complete_alarm,

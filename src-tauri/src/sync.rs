@@ -521,7 +521,7 @@ pub async fn sync_source_now(db: &Database, source_id: &str) -> Result<SyncLog, 
     let fetch_result: Result<(Vec<SyncedEventDto>, Vec<SyncedTaskDto>), String> =
         match provider.as_str() {
             "ictc_demo" => Ok(generate_demo_ictc_payload()),
-            "ictc_ics" => {
+            "ictc_ics" | "google_ics" => {
                 if endpoint_url.trim().is_empty() {
                     Err("Thiếu URL file .ics".into())
                 } else {

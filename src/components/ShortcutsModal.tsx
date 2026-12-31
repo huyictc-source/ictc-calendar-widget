@@ -1,6 +1,7 @@
 import { Keyboard, X } from 'lucide-react';
 
 const SHORTCUTS = [
+  { keys: 'Ctrl + Shift + Space', desc: 'Bật thanh nhập nhanh nổi ở BẤT KỲ phần mềm nào trên Windows' },
   { keys: 'Ctrl + K', desc: 'Nhập nhanh sự kiện / đầu việc bằng tiếng Việt tự nhiên' },
   { keys: 'Alt + 1', desc: 'Mở Lịch Vạn Niên' },
   { keys: 'Alt + 2', desc: 'Mở Nhắc Việc & Checklist' },

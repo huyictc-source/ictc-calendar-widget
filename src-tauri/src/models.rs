@@ -89,7 +89,20 @@ pub struct WidgetConfig {
     pub height: u32,
     pub opacity: f64,
     pub always_on_top: bool,
+    #[serde(default)]
+    pub locked: bool,
     pub settings_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentItem {
+    pub id: String,
+    pub target_type: String, // "event" | "task"
+    pub target_id: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -149,7 +162,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            theme: "light".into(),
+            theme: "tet2027".into(),
             autostart: false,
             minimize_to_tray: true,
             sound_enabled: true,

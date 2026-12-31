@@ -4,8 +4,10 @@ import {
   CalendarDays,
   CheckSquare,
   Hourglass,
+  Lock,
   Pin,
   Plus,
+  Radio,
   StickyNote as StickyIcon,
   Timer,
   Trash2,
@@ -26,6 +28,10 @@ const WIDGET_META: Record<
   WidgetConfig['widgetType'],
   { desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
+  'dynamic-pill': {
+    desc: 'Thanh nổi siêu gọn ở mép trên màn hình đếm ngược cuộc họp sắp tới + nút Vào họp 1 chạm.',
+    icon: Radio,
+  },
   'calendar-day': { desc: 'Hiển thị ngày Dương, Âm lịch, Can Chi & ngày lễ trên màn hình.', icon: Calendar },
   'calendar-month': { desc: 'Lịch tháng thu gọn kèm ngày âm và chấm sự kiện.', icon: CalendarDays },
   'today-hub': { desc: 'Danh sách lịch & việc hôm nay, tick hoàn thành trực tiếp.', icon: CheckSquare },
@@ -182,6 +188,18 @@ export function WidgetsView({ license }: WidgetsViewProps) {
                     checked={w.alwaysOnTop}
                     onChange={(e) =>
                       updateWidget({ ...w, alwaysOnTop: e.target.checked })
+                    }
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[var(--color-muted-foreground)]">
+                    <Lock className="h-3.5 w-3.5" /> Khóa vị trí (Xuyên chuột)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(w.locked)}
+                    onChange={(e) =>
+                      updateWidget({ ...w, locked: e.target.checked })
                     }
                   />
                 </label>

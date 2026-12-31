@@ -25,7 +25,7 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
 
   // Form state for adding a new connector
   const [name, setName] = useState('');
-  const [provider, setProvider] = useState<'ictc_api' | 'ictc_ics' | 'ictc_demo'>('ictc_api');
+  const [provider, setProvider] = useState<'ictc_api' | 'ictc_ics' | 'ictc_demo' | 'google_ics'>('google_ics');
   const [endpointUrl, setEndpointUrl] = useState('');
   const [authToken, setAuthToken] = useState('');
   const [intervalMin, setIntervalMin] = useState(15);
@@ -205,11 +205,14 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
               onChange={(e) => setProvider(e.target.value as SyncSource['provider'])}
               className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-xs"
             >
+              <option value="google_ics">
+                Google Calendar (Gmail — qua link iCal bí mật)
+              </option>
               <option value="ictc_api">
                 ICTC REST API 2 chiều {!ent?.allowIctcApi ? '(Enterprise)' : ''}
               </option>
               <option value="ictc_ics">
-                iCal (.ics) Feed {!ent?.allowIcsSync ? '(Pro/Enterprise)' : ''}
+                iCal (.ics) Feed khác {!ent?.allowIcsSync ? '(Pro/Enterprise)' : ''}
               </option>
               <option value="ictc_demo">ICTC Demo / Sandbox (Miễn phí)</option>
             </select>
@@ -235,7 +238,11 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
-                {provider === 'ictc_api' ? 'Base URL máy chủ ICTC' : 'URL file .ics'}
+                {provider === 'ictc_api'
+                  ? 'Base URL máy chủ ICTC'
+                  : provider === 'google_ics'
+                    ? 'Link iCal bí mật của Google Calendar (Gmail)'
+                    : 'URL file .ics'}
               </label>
               <input
                 type="url"
@@ -244,10 +251,17 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
                 placeholder={
                   provider === 'ictc_api'
                     ? 'https://schedule.ictc.vn'
-                    : 'https://schedule.ictc.vn/public/calendar.ics'
+                    : provider === 'google_ics'
+                      ? 'https://calendar.google.com/calendar/ical/.../private-.../basic.ics'
+                      : 'https://schedule.ictc.vn/public/calendar.ics'
                 }
                 className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-xs"
               />
+              {provider === 'google_ics' && (
+                <p className="mt-1 text-[11px] text-[var(--color-muted-foreground)]">
+                  Cách lấy: Mở <strong>calendar.google.com</strong> → Cài đặt lịch → Tích hợp lịch → sao chép <em>Địa chỉ bí mật ở định dạng iCal (.ics)</em>.
+                </p>
+              )}
             </div>
             {provider === 'ictc_api' && (
               <div>

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { BellRing, Check, Clock, Volume2, VolumeX, X } from 'lucide-react';
+import { BellRing, Check, Clock, ExternalLink, Volume2, VolumeX, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, isTauri } from '../lib/tauri';
 import { playAlarmChime } from '../lib/sound';
-import type { DueAlarm } from '../types/models';
+import type { AttachmentItem, DueAlarm } from '../types/models';
 
 export function AlarmPopupWindow({ alarmId }: { alarmId?: string }) {
   const [alarm, setAlarm] = useState<DueAlarm | null>(null);
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [muted, setMuted] = useState(false);
 
   useEffect(() => {
@@ -15,6 +16,9 @@ export function AlarmPopupWindow({ alarmId }: { alarmId?: string }) {
       .then(([list, settings]) => {
         const found = list.find((a) => a.id === alarmId) ?? list[0] ?? null;
         setAlarm(found);
+        if (found) {
+          api.listAttachments(found.targetType, found.targetId).then(setAttachments).catch(() => {});
+        }
         if (settings.soundEnabled && !muted) {
           playAlarmChime();
         }
@@ -86,6 +90,20 @@ export function AlarmPopupWindow({ alarmId }: { alarmId?: string }) {
         <div className="mt-1 inline-flex items-center gap-1 font-semibold text-[var(--color-foreground)]">
           <Clock className="h-3.5 w-3.5 text-[var(--color-primary)]" /> {alarm.scheduledAt}
         </div>
+        {attachments.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {attachments.slice(0, 3).map((att) => (
+              <button
+                key={att.id}
+                type="button"
+                onClick={() => api.openPathOrUrl(att.filePath).catch(() => {})}
+                className="inline-flex items-center gap-1 rounded bg-[var(--color-surface)] border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-primary)] hover:underline"
+              >
+                <ExternalLink className="h-2.5 w-2.5" /> {att.fileName}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { CheckCircle2, Circle, Pause, Play, RotateCcw, Sparkles, Video } from 'lucide-react';
 import { api } from '../lib/tauri';
 import { playAlarmChime } from '../lib/sound';
+import { extractMeetingUrl } from '../components/DailyBriefingBar';
 import type {
   CalendarEvent,
   CountdownItem,
@@ -41,6 +42,53 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
   const loadAll = async () => {
     const now = new Date();
     const ymd = todayYmd();
+
+  // 0. Dynamic Pill Widget — Live countdown to next meeting + 1-click Join
+  if (widgetType === 'dynamic-pill') {
+    const nowMs = Date.now();
+    const upcoming = events
+      .filter((e) => e.startAt.startsWith(ymd))
+      .map((e) => ({ ev: e, ms: new Date(e.startAt).getTime() }))
+      .filter((x) => !Number.isNaN(x.ms) && x.ms >= nowMs - 15 * 60_000)
+      .sort((a, b) => a.ms - b.ms)[0];
+
+    const meetingUrl = upcoming ? extractMeetingUrl(upcoming.ev) : null;
+    const diffMin = upcoming ? Math.round((upcoming.ms - nowMs) / 60_000) : null;
+
+    return (
+      <div
+        data-tauri-drag-region
+        style={{ opacity: config?.opacity ?? 0.96 }}
+        className="widget-glass flex h-screen w-screen items-center justify-between gap-2.5 rounded-full border border-[var(--color-primary)]/40 px-4 text-xs text-[var(--color-foreground)] select-none"
+      >
+        <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-accent)] shrink-0 animate-pulse" />
+          {upcoming ? (
+            <div className="truncate">
+              <span className="font-bold text-[var(--color-primary)]">
+                {diffMin !== null && diffMin > 0 ? `Còn ${diffMin}p` : 'Đang diễn ra'}
+              </span>
+              <span className="mx-1.5 opacity-50">•</span>
+              <span className="font-semibold">{upcoming.ev.title}</span>
+            </div>
+          ) : (
+            <span className="truncate font-medium text-[var(--color-muted-foreground)]">
+              ICTC • Hôm nay còn {tasks.filter((t) => t.status !== 'done').length} đầu việc
+            </span>
+          )}
+        </div>
+        {meetingUrl && (
+          <button
+            type="button"
+            onClick={() => api.openPathOrUrl(meetingUrl).catch(() => {})}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-primary-hover)]"
+          >
+            <Video className="h-3 w-3" aria-hidden="true" /> Vào họp
+          </button>
+        )}
+      </div>
+    );
+  }
     const [widgets, dInfo, mDays, evs, tks, nts, cds] = await Promise.all([
       api.listWidgets(),
       api.getLunarDay(ymd),
@@ -90,6 +138,53 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
   }, [pomoRunning]);
 
   const ymd = todayYmd();
+
+  // 0. Dynamic Pill Widget — Live countdown to next meeting + 1-click Join
+  if (widgetType === 'dynamic-pill') {
+    const nowMs = Date.now();
+    const upcoming = events
+      .filter((e) => e.startAt.startsWith(ymd))
+      .map((e) => ({ ev: e, ms: new Date(e.startAt).getTime() }))
+      .filter((x) => !Number.isNaN(x.ms) && x.ms >= nowMs - 15 * 60_000)
+      .sort((a, b) => a.ms - b.ms)[0];
+
+    const meetingUrl = upcoming ? extractMeetingUrl(upcoming.ev) : null;
+    const diffMin = upcoming ? Math.round((upcoming.ms - nowMs) / 60_000) : null;
+
+    return (
+      <div
+        data-tauri-drag-region
+        style={{ opacity: config?.opacity ?? 0.96 }}
+        className="widget-glass flex h-screen w-screen items-center justify-between gap-2.5 rounded-full border border-[var(--color-primary)]/40 px-4 text-xs text-[var(--color-foreground)] select-none"
+      >
+        <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-accent)] shrink-0 animate-pulse" />
+          {upcoming ? (
+            <div className="truncate">
+              <span className="font-bold text-[var(--color-primary)]">
+                {diffMin !== null && diffMin > 0 ? `Còn ${diffMin}p` : 'Đang diễn ra'}
+              </span>
+              <span className="mx-1.5 opacity-50">•</span>
+              <span className="font-semibold">{upcoming.ev.title}</span>
+            </div>
+          ) : (
+            <span className="truncate font-medium text-[var(--color-muted-foreground)]">
+              ICTC • Hôm nay còn {tasks.filter((t) => t.status !== 'done').length} đầu việc
+            </span>
+          )}
+        </div>
+        {meetingUrl && (
+          <button
+            type="button"
+            onClick={() => api.openPathOrUrl(meetingUrl).catch(() => {})}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-primary-hover)]"
+          >
+            <Video className="h-3 w-3" aria-hidden="true" /> Vào họp
+          </button>
+        )}
+      </div>
+    );
+  }
 
   // 1. Calendar Day Widget
   if (widgetType === 'calendar-day') {
