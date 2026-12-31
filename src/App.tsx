@@ -76,8 +76,13 @@ export default function App() {
     };
   }, [refreshAll]);
 
+  const systemDark =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const resolvedTheme: 'light' | 'dark' =
-    settings.theme === 'dark' ? 'dark' : 'light';
+    settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
+      ? 'dark'
+      : 'light';
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);

@@ -544,6 +544,72 @@ pub fn run() {
                 }
             });
 
+            // 60-second automatic background ICTC Sync scheduler
+            let sync_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
+                ticker.tick().await; // skip immediate tick at t=0
+                loop {
+                    ticker.tick().await;
+                    if let Some(db) = sync_handle.try_state::<Database>() {
+                        if let (Ok(lic), Ok(sources)) =
+                            (get_effective_license_status(&db), sync::list_sync_sources(&db))
+                        {
+                            let now_utc = chrono::Utc::now();
+                            for src in sources {
+                                if !src.enabled {
+                                    continue;
+                                }
+                                if src.provider == "ictc_ics" && !lic.entitlements.allow_ics_sync {
+                                    continue;
+                                }
+                                if src.provider == "ictc_api" && !lic.entitlements.allow_ictc_api {
+                                    continue;
+                                }
+                                let due = match src.last_sync_at.as_deref() {
+                                    None => true,
+                                    Some(ts) => chrono::DateTime::parse_from_rfc3339(ts)
+                                        .map(|dt| {
+                                            (now_utc - dt.with_timezone(&chrono::Utc)).num_minutes()
+                                                >= src.sync_interval_min as i64
+                                        })
+                                        .unwrap_or(true),
+                                };
+                                if due {
+                                    if sync::sync_source_now(&db, &src.id).await.is_ok() {
+                                        emit_data_changed(&sync_handle);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 10-second post-startup automatic Auto-Update check
+            let update_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                if let Some(db) = update_handle.try_state::<Database>() {
+                    if let (Ok(lic), Ok(settings)) =
+                        (get_effective_license_status(&db), db.get_settings())
+                    {
+                        let plan = Plan::from_str_lossy(&lic.state.plan);
+                        if let Ok(res) = updater::check_for_update(
+                            &update_handle,
+                            &plan,
+                            Some(&settings.updater_endpoint),
+                        )
+                        .await
+                        {
+                            if res.available {
+                                let _ = update_handle.emit("update-available", res);
+                            }
+                        }
+                    }
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

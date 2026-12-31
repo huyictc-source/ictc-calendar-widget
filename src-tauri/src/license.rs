@@ -7,9 +7,8 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-// Embedded Ed25519 public key (32 bytes) matching scripts/generate-license.mjs demo/issuer keypair.
-// Replace with your production private key's public key before commercial release.
-pub const EMBEDDED_PUBKEY_B64: &str = "r0y9f1rS3Y0iI1V3d+8hJ2kL4mN5pQ6rS7tU8vW9xY0=";
+// Embedded Ed25519 public key (32 bytes) matching .license-private.pem (gitignored).
+pub const EMBEDDED_PUBKEY_B64: &str = "aso9dKI5mdGLBekBXIZ2fcH6eeGdShTUG4QR7cxhiKw=";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
