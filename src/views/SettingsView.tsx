@@ -258,7 +258,7 @@ export function SettingsView({
             type="url"
             value={settings.updaterEndpoint}
             onChange={(e) => onSettingsChanged({ ...settings, updaterEndpoint: e.target.value })}
-            placeholder="https://updates.ictc.vn/calendar-widget/latest.json"
+            placeholder="https://github.com/huyictc-source/ictc-calendar-widget/releases/latest/download/latest.json"
             className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-xs"
           />
         </div>

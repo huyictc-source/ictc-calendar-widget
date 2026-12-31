@@ -3,9 +3,10 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_updater::UpdaterExt;
 
-pub const DEFAULT_STABLE_ENDPOINT: &str = "https://updates.ictc.vn/calendar-widget/latest.json";
+pub const DEFAULT_STABLE_ENDPOINT: &str =
+    "https://github.com/huyictc-source/ictc-calendar-widget/releases/latest/download/latest.json";
 pub const DEFAULT_ENTERPRISE_ENDPOINT: &str =
-    "https://updates.ictc.vn/calendar-widget/latest-enterprise.json";
+    "https://github.com/huyictc-source/ictc-calendar-widget/releases/latest/download/latest-enterprise.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
