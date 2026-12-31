@@ -28,7 +28,7 @@ export function OnboardingModal({ open, onClose, onLoadDemo }: OnboardingModalPr
           </button>
           <div className="flex items-center gap-4">
             <img
-              src="/app-icon.svg"
+              src="/app-icon.png"
               alt="ICTC Calendar Widget"
               className="h-14 w-14 rounded-2xl shadow-lg"
             />

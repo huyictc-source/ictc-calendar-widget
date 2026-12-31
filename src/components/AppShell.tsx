@@ -102,7 +102,7 @@ export function AppShell({
             />
           ) : (
             <img
-              src="/app-icon.svg"
+              src="/app-icon.png"
               alt="ICTC Calendar Widget"
               className="h-10 w-10 shrink-0 rounded-xl shadow-[var(--shadow-xs)]"
             />
@@ -123,7 +123,7 @@ export function AppShell({
               >
                 {plan === 'enterprise' ? 'Enterprise' : plan.toUpperCase()}
               </span>
-              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.1.1</span>
+              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.1.2</span>
             </div>
           </div>
         </div>
