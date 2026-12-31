@@ -7,7 +7,8 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import { api } from '../lib/tauri';
+import { save } from '@tauri-apps/plugin-dialog';
+import { api, isTauri } from '../lib/tauri';
 import type {
   AppSettings,
   LicenseStatusResponse,
@@ -69,7 +70,17 @@ export function SettingsView({
     }
   };
 
-  const downloadFile = (filename: string, content: string, mime: string) => {
+  const downloadFile = async (filename: string, content: string, mime: string) => {
+    if (isTauri()) {
+      const ext = filename.endsWith('.ics') ? 'ics' : 'json';
+      const chosen = await save({
+        defaultPath: filename,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+      });
+      if (!chosen) return false;
+      await api.writeTextFile(chosen, content);
+      return true;
+    }
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -77,18 +88,35 @@ export function SettingsView({
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+    return true;
   };
 
   const handleExportJson = async () => {
-    const json = await api.exportBackupJson();
-    downloadFile(`ictc-calendar-backup-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
-    setBackupMsg('Đã xuất file sao lưu JSON (không chứa token/key bí mật).');
+    try {
+      const json = await api.exportBackupJson();
+      const ok = await downloadFile(
+        `ictc-calendar-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        json,
+        'application/json',
+      );
+      if (ok) setBackupMsg('Đã xuất file sao lưu JSON (không chứa token/key bí mật).');
+    } catch (err) {
+      setBackupMsg(`Lỗi xuất JSON: ${err}`);
+    }
   };
 
   const handleExportIcs = async () => {
-    const ics = await api.exportEventsIcs();
-    downloadFile(`ictc-calendar-${new Date().toISOString().slice(0, 10)}.ics`, ics, 'text/calendar');
-    setBackupMsg('Đã xuất lịch chuẩn iCal (.ics).');
+    try {
+      const ics = await api.exportEventsIcs();
+      const ok = await downloadFile(
+        `ictc-calendar-${new Date().toISOString().slice(0, 10)}.ics`,
+        ics,
+        'text/calendar',
+      );
+      if (ok) setBackupMsg('Đã xuất lịch chuẩn iCal (.ics).');
+    } catch (err) {
+      setBackupMsg(`Lỗi xuất iCal: ${err}`);
+    }
   };
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {

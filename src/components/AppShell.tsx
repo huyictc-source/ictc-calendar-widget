@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CheckSquare,
   CloudCog,
+  HelpCircle,
   LayoutGrid,
   Moon,
   Plus,
@@ -23,6 +24,7 @@ interface AppShellProps {
   license: LicenseStatusResponse | null;
   customOrgLogo: string;
   onQuickAdd: (parsed: ParsedQuickItem) => void;
+  onOpenHelp?: () => void;
   pendingTaskCount: number;
   children: React.ReactNode;
 }
@@ -48,6 +50,7 @@ export function AppShell({
   license,
   customOrgLogo,
   onQuickAdd,
+  onOpenHelp,
   pendingTaskCount,
   children,
 }: AppShellProps) {
@@ -96,9 +99,11 @@ export function AppShell({
               className="h-10 w-10 rounded-xl border border-[var(--color-border)] object-contain bg-white p-1 shadow-[var(--shadow-xs)]"
             />
           ) : (
-            <div className="hero-teal-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white font-heading font-bold text-sm shadow-[var(--shadow-xs)]">
-              IC
-            </div>
+            <img
+              src="/app-icon.svg"
+              alt="ICTC Calendar Widget"
+              className="h-10 w-10 shrink-0 rounded-xl shadow-[var(--shadow-xs)]"
+            />
           )}
           <div className="min-w-0">
             <div className="truncate font-heading text-sm font-bold leading-tight">
@@ -184,8 +189,8 @@ export function AppShell({
           })}
         </nav>
 
-        {/* Theme Switcher Footer */}
-        <div className="border-t border-[var(--color-border)] p-3">
+        {/* Theme Switcher & Shortcuts Footer */}
+        <div className="border-t border-[var(--color-border)] p-3 space-y-2">
           <div className="flex items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-1 text-xs">
             <button
               type="button"
@@ -212,6 +217,16 @@ export function AppShell({
               <span>Tối</span>
             </button>
           </div>
+          {onOpenHelp && (
+            <button
+              type="button"
+              onClick={onOpenHelp}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg py-1 text-[11px] font-medium text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)] transition-colors"
+            >
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Phím tắt & Hướng dẫn (?)</span>
+            </button>
+          )}
         </div>
       </aside>
 

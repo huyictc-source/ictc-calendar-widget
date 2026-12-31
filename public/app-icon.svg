@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="48" y1="48" x2="464" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="55%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="hdr" x1="48" y1="48" x2="464" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="50%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="310" y1="215" x2="405" y2="305" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <filter id="shadow" x="16" y="24" width="480" height="480" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#042F2E" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <!-- Squircle Container -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="48" width="432" height="424" rx="104" fill="url(#bg)"/>
+    <!-- Top Orange Calendar Header -->
+    <path d="M40 152C40 94.5624 86.5624 48 144 48H368C425.438 48 472 94.5624 472 152V180H40V152Z" fill="url(#hdr)"/>
+    <!-- Subtle glossy top sheen -->
+    <path d="M144 56H368C419 56 462 96 464 148H48C50 96 93 56 144 56Z" fill="#FFFFFF" fill-opacity="0.14"/>
+    <!-- Calendar Binding Rings -->
+    <rect x="148" y="22" width="32" height="72" rx="16" fill="#F8FAFC"/>
+    <rect x="155" y="29" width="18" height="58" rx="9" fill="#CBD5E1"/>
+    <rect x="332" y="22" width="32" height="72" rx="16" fill="#F8FAFC"/>
+    <rect x="339" y="29" width="18" height="58" rx="9" fill="#CBD5E1"/>
+    <!-- Inner Frosted White Card -->
+    <rect x="84" y="212" width="344" height="220" rx="44" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="4"/>
+    <!-- Bold White Checkmark (Task Reminders) -->
+    <path d="M144 326L204 382L316 264" stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Golden Lunar Crescent Accent (Vietnamese Lunar Calendar) -->
+    <path d="M366 234C344 238 330 258 334 280C338 302 358 316 380 312C390 310 398 305 404 298C392 301 378 296 371 284C363 271 367 253 379 245C375 239 371 235 366 234Z" fill="url(#moon)"/>
+  </g>
+</svg>

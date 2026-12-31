@@ -308,6 +308,11 @@ fn cmd_export_events_ics(db: State<Database>) -> Result<String, String> {
     db.export_events_ics()
 }
 
+#[tauri::command]
+fn cmd_write_text_file(path: String, content: String) -> Result<(), String> {
+    std::fs::write(&path, content).map_err(|e| format!("Không thể lưu file ({path}): {e}"))
+}
+
 // --- ALARMS IPC ---
 #[tauri::command]
 fn cmd_get_pending_alarms(pending: State<PendingAlarms>) -> Vec<DueAlarm> {
@@ -643,6 +648,7 @@ pub fn run() {
             cmd_export_backup_json,
             cmd_import_backup_json,
             cmd_export_events_ics,
+            cmd_write_text_file,
             cmd_get_pending_alarms,
             cmd_snooze_alarm,
             cmd_complete_alarm,

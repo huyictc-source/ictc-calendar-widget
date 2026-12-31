@@ -158,6 +158,8 @@ export const api = {
   importBackupJson: (json: string): Promise<ImportSummary> =>
     invoke('cmd_import_backup_json', { json }),
   exportEventsIcs: (): Promise<string> => invoke('cmd_export_events_ics'),
+  writeTextFile: (path: string, content: string): Promise<void> =>
+    invoke('cmd_write_text_file', { path, content }),
 
   // Alarms
   getPendingAlarms: (): Promise<DueAlarm[]> =>

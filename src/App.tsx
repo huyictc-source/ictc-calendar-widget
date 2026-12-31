@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { listen } from '@tauri-apps/api/event';
 import { AppShell, type HubTab } from './components/AppShell';
+import { OnboardingModal } from './components/OnboardingModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { ToastStack, type ToastMessage } from './components/Toast';
 import { api, isTauri } from './lib/tauri';
 import type { ParsedQuickItem } from './lib/nlpVietnamese';
@@ -40,6 +42,10 @@ export default function App() {
   const [license, setLicense] = useState<LicenseStatusResponse | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => typeof window !== 'undefined' && !localStorage.getItem('ictc_onboarded_v1'),
+  );
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [settings, setSettings] = useState<AppSettings>({
     theme: 'light',
     autostart: false,
@@ -62,6 +68,33 @@ export default function App() {
     const onHash = () => setRoute(parseHashRoute());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (e.altKey) {
+        const map: Record<string, HubTab> = {
+          '1': 'calendar',
+          '2': 'tasks',
+          '3': 'sync',
+          '4': 'widgets',
+          '5': 'settings',
+        };
+        if (map[e.key]) {
+          e.preventDefault();
+          setActiveTab(map[e.key]);
+        }
+      } else if (!inInput && e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
+      } else if (e.key === 'Escape') {
+        setShowShortcuts(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -199,6 +232,7 @@ export default function App() {
         license={license}
         customOrgLogo={settings.customOrgLogo}
         onQuickAdd={handleQuickAdd}
+        onOpenHelp={() => setShowShortcuts(true)}
         pendingTaskCount={pendingTaskCount}
       >
         {availableUpdate?.available && (
@@ -248,6 +282,23 @@ export default function App() {
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
+      <OnboardingModal
+        open={showOnboarding}
+        onClose={() => {
+          localStorage.setItem('ictc_onboarded_v1', '1');
+          setShowOnboarding(false);
+        }}
+        onLoadDemo={async () => {
+          try {
+            const log = await api.runSync('ictc-demo-default');
+            await refreshAll();
+            notify('success', log.message || 'Đã nạp dữ liệu mẫu ICTC.');
+          } catch (err) {
+            notify('error', String(err));
+          }
+        }}
+      />
+      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
     </>
   );
 }

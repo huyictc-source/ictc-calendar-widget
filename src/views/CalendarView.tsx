@@ -34,7 +34,7 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [selectedDate, setSelectedDate] = useState(todayYmd);
-  const [viewMode, setViewMode] = useState<'month' | 'year'>('month');
+  const [viewMode, setViewMode] = useState<'month' | 'week' | 'year'>('month');
   const [daysInfo, setDaysInfo] = useState<DayCalendarInfo[]>([]);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null | undefined>(undefined);
 
@@ -117,7 +117,11 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <h1 className="min-w-[175px] text-center font-heading text-lg font-bold">
-              {viewMode === 'month' ? `Tháng ${month}, ${year}` : `Lịch Năm ${year}`}
+              {viewMode === 'month'
+                ? `Tháng ${month}, ${year}`
+                : viewMode === 'week'
+                  ? `Tuần — Tháng ${month}/${year}`
+                  : `Lịch Năm ${year}`}
             </h1>
             <button
               type="button"
@@ -152,6 +156,17 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
                 }`}
               >
                 Tháng
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('week')}
+                className={`rounded-lg px-3 py-1 font-semibold transition-colors ${
+                  viewMode === 'week'
+                    ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
+                    : 'text-[var(--color-muted-foreground)]'
+                }`}
+              >
+                Tuần
               </button>
               <button
                 type="button"
@@ -279,6 +294,80 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
               })}
             </div>
           </div>
+        ) : viewMode === 'week' ? (
+          (() => {
+            const selObj = new Date(selectedYearNum, selectedMonthNum - 1, selectedDayNum);
+            const jsDay = selObj.getDay();
+            const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
+            const weekDates = Array.from({ length: 7 }).map((_, i) => {
+              const dt = new Date(selObj);
+              dt.setDate(selObj.getDate() + mondayOffset + i);
+              return dt;
+            });
+            return (
+              <div className="grid flex-1 grid-cols-7 gap-2 overflow-auto">
+                {weekDates.map((dt, idx) => {
+                  const ymdStr = toYmd(dt);
+                  const isToday = ymdStr === todayYmd;
+                  const isSelected = ymdStr === selectedDate;
+                  const wEvents = events.filter((e) => e.startAt.startsWith(ymdStr));
+                  const wTasks = tasks.filter(
+                    (t) => t.status !== 'done' && t.dueAt?.startsWith(ymdStr),
+                  );
+                  return (
+                    <div
+                      key={ymdStr}
+                      onClick={() => setSelectedDate(ymdStr)}
+                      className={`flex flex-col rounded-xl border p-2.5 cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
+                          : 'border-[var(--color-border)] bg-[var(--color-background)]/60 hover:bg-[var(--color-surface-muted)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2 mb-2">
+                        <span className="text-[11px] font-bold text-[var(--color-muted-foreground)]">
+                          {WEEKDAYS[idx]}
+                        </span>
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold ${
+                            isToday ? 'bg-[var(--color-primary)] text-white' : ''
+                          }`}
+                        >
+                          {dt.getDate()}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5 flex-1 overflow-auto">
+                        {wEvents.map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingEvent(ev);
+                            }}
+                            className="w-full rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] border-l-3 border-l-[var(--color-primary)] p-2 text-left text-[11px]"
+                          >
+                            <div className="font-bold text-[var(--color-primary)]">
+                              {ev.startAt.slice(11, 16)}
+                            </div>
+                            <div className="font-semibold line-clamp-2">{ev.title}</div>
+                          </button>
+                        ))}
+                        {wTasks.map((tk) => (
+                          <div
+                            key={tk.id}
+                            className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] border-l-3 border-l-[var(--color-accent)] p-2 text-[11px]"
+                          >
+                            <div className="font-semibold line-clamp-2">{tk.title}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()
         ) : (
           <div className="grid grid-cols-3 lg:grid-cols-4 gap-3 overflow-auto">
             {Array.from({ length: 12 }).map((_, idx) => {
