@@ -233,7 +233,7 @@ export function SettingsView({
           <div>
             <h2 className="font-heading text-base font-bold">Cập nhật phiên bản mới (Auto-Update)</h2>
             <p className="text-xs text-[var(--color-muted-foreground)]">
-              Phiên bản hiện tại: <strong>v1.1.0</strong> • Kênh:{' '}
+              Phiên bản hiện tại: <strong>v1.1.1</strong> • Kênh:{' '}
               <strong>
                 {license?.entitlements.enterpriseUpdateChannel ? 'ICTC Enterprise' : 'Stable'}
               </strong>

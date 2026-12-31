@@ -123,7 +123,7 @@ export function AppShell({
               >
                 {plan === 'enterprise' ? 'Enterprise' : plan.toUpperCase()}
               </span>
-              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.1.0</span>
+              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.1.1</span>
             </div>
           </div>
         </div>

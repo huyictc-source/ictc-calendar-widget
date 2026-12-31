@@ -1,6 +1,6 @@
 [package]
 name = "ictc-calendar-widget"
-version = "1.1.0"
+version = "1.1.1"
 description = "ICTC Calendar Widget - Vietnamese Solar/Lunar Calendar, Task Reminders, ICTC Ecosystem Sync & Desktop Widgets"
 authors = ["ICTC Studio"]
 edition = "2021"

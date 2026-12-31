@@ -202,6 +202,37 @@ impl Database {
         )
         .map_err(|e| e.to_string())?;
 
+        // Migration v2: enable festive Xuân 2027 Hoa Mai theme once for existing v1.0 users
+        let has_v2: bool = conn
+            .query_row("SELECT 1 FROM schema_migrations WHERE version = 2", [], |_| Ok(true))
+            .optional()
+            .unwrap_or(None)
+            .unwrap_or(false);
+        if !has_v2 {
+            if let Ok(Some(raw)) = conn
+                .query_row("SELECT value_json FROM app_settings WHERE key = 'main'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .optional()
+            {
+                if let Ok(mut s) = serde_json::from_str::<AppSettings>(&raw) {
+                    if s.theme == "light" {
+                        s.theme = "tet2027".into();
+                        if let Ok(updated) = serde_json::to_string(&s) {
+                            let _ = conn.execute(
+                                "UPDATE app_settings SET value_json = ?1 WHERE key = 'main'",
+                                params![updated],
+                            );
+                        }
+                    }
+                }
+            }
+            let _ = conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
+                params![now],
+            );
+        }
+
         conn.execute(
             "INSERT OR IGNORE INTO license_state (id, license_key, plan, holder_name, org_name, verified_offline)
              VALUES (1, '', 'free', 'Người dùng cá nhân', '', 0)",

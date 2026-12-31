@@ -10,22 +10,20 @@ function MaiFlowerSvg({ size = 28, className = '' }: { size?: number; className?
       className={className}
       aria-hidden="true"
     >
-      {/* 5 golden apricot blossom petals */}
       {[0, 72, 144, 216, 288].map((deg) => (
         <g key={deg} transform={`rotate(${deg} 32 32)`}>
-          <ellipse cx="32" cy="15" rx="10.5" ry="13.5" fill="#FACC15" />
-          <ellipse cx="32" cy="17" rx="6.5" ry="8.5" fill="#FDE047" opacity="0.75" />
+          <ellipse cx="32" cy="14" rx="11" ry="14" fill="#FACC15" />
+          <ellipse cx="32" cy="16" rx="7" ry="9" fill="#FEF08A" opacity="0.8" />
         </g>
       ))}
-      {/* Warm orange-red stamen center */}
-      <circle cx="32" cy="32" r="6.5" fill="#EA580C" />
+      <circle cx="32" cy="32" r="6.5" fill="#DC2626" />
       <circle cx="32" cy="32" r="3.2" fill="#FEF08A" />
       {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
         <circle
           key={deg}
-          cx={32 + Math.cos((deg * Math.PI) / 180) * 9}
-          cy={32 + Math.sin((deg * Math.PI) / 180) * 9}
-          r="1.3"
+          cx={32 + Math.cos((deg * Math.PI) / 180) * 9.5}
+          cy={32 + Math.sin((deg * Math.PI) / 180) * 9.5}
+          r="1.4"
           fill="#B45309"
         />
       ))}
@@ -36,13 +34,13 @@ function MaiFlowerSvg({ size = 28, className = '' }: { size?: number; className?
 export function Tet2027Overlay() {
   const petals = useMemo(
     () =>
-      Array.from({ length: 18 }).map((_, i) => ({
+      Array.from({ length: 24 }).map((_, i) => ({
         id: i,
-        left: `${(i * 5.7 + 2) % 98}%`,
-        delay: `${(i * 0.7) % 9}s`,
-        duration: `${9 + (i % 6) * 2.1}s`,
-        size: 16 + (i % 4) * 5,
-        isFullFlower: i % 3 === 0,
+        left: `${(i * 4.2 + 1.5) % 97}%`,
+        delay: `${(i * 0.55) % 8}s`,
+        duration: `${8 + (i % 6) * 1.9}s`,
+        size: 18 + (i % 4) * 6,
+        isFullFlower: i % 2 === 0,
       })),
     [],
   );
@@ -50,64 +48,79 @@ export function Tet2027Overlay() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-30 overflow-hidden select-none"
+      className="pointer-events-none fixed inset-0 z-40 overflow-hidden select-none"
     >
-      {/* Top-Right Blooming Mai Branch */}
+      {/* Top-Right Rich Blooming Mai Branch + Red Lantern */}
       <svg
-        viewBox="0 0 360 220"
-        className="absolute -right-2 -top-2 w-72 md:w-88 opacity-90 drop-shadow-sm"
+        viewBox="0 0 420 260"
+        className="absolute -right-2 -top-2 w-80 md:w-96 opacity-95 drop-shadow-md"
         fill="none"
       >
+        {/* Main woody apricot branches */}
         <path
-          d="M360 12 C 295 36, 240 62, 165 86 C 122 100, 88 106, 52 128"
+          d="M420 10 C 345 36, 275 66, 185 92 C 132 108, 86 116, 40 142"
           stroke="#78350F"
-          strokeWidth="6.5"
+          strokeWidth="7.5"
           strokeLinecap="round"
         />
         <path
-          d="M275 44 C 245 85, 224 122, 192 155"
+          d="M320 48 C 288 96, 260 140, 224 180"
           stroke="#78350F"
-          strokeWidth="4.5"
+          strokeWidth="5"
           strokeLinecap="round"
         />
         <path
-          d="M196 76 C 165 44, 138 28, 108 18"
+          d="M225 80 C 188 46, 156 26, 118 14"
           stroke="#92400E"
-          strokeWidth="3.5"
+          strokeWidth="4"
           strokeLinecap="round"
         />
         <path
-          d="M238 98 C 275 112, 305 124, 336 146"
+          d="M282 108 C 325 126, 360 142, 396 172"
           stroke="#92400E"
-          strokeWidth="3.2"
+          strokeWidth="3.8"
           strokeLinecap="round"
         />
-        {/* Fresh green spring buds */}
-        <ellipse cx="144" cy="64" rx="7" ry="3.5" transform="rotate(-30 144 64)" fill="#16A34A" />
-        <ellipse cx="264" cy="74" rx="7" ry="3.5" transform="rotate(28 264 74)" fill="#15803D" />
-        <ellipse cx="298" cy="118" rx="6" ry="3" transform="rotate(15 298 118)" fill="#16A34A" />
-        {/* Clusters of golden 5-petal Mai blossoms */}
+
+        {/* Hanging Red-Gold Tet Lantern */}
+        <line x1="358" y1="36" x2="358" y2="74" stroke="#F59E0B" strokeWidth="2.5" />
+        <rect x="348" y="72" width="20" height="5" rx="2" fill="#F59E0B" />
+        <ellipse cx="358" cy="96" rx="18" ry="22" fill="#DC2626" stroke="#FACC15" strokeWidth="2" />
+        <ellipse cx="358" cy="96" rx="9" ry="22" fill="none" stroke="#FACC15" strokeWidth="1.2" opacity="0.7" />
+        <rect x="348" y="116" width="20" height="5" rx="2" fill="#F59E0B" />
+        <line x1="358" y1="121" x2="358" y2="144" stroke="#DC2626" strokeWidth="2.5" />
+        <circle cx="358" cy="126" r="3" fill="#FACC15" />
+
+        {/* Fresh spring leaves */}
+        <ellipse cx="164" cy="68" rx="8" ry="4" transform="rotate(-30 164 68)" fill="#16A34A" />
+        <ellipse cx="294" cy="76" rx="8" ry="4" transform="rotate(28 294 76)" fill="#15803D" />
+        <ellipse cx="122" cy="112" rx="7" ry="3.5" transform="rotate(-20 122 112)" fill="#16A34A" />
+
+        {/* Dense Golden 5-Petal Mai Blossoms */}
         {[
-          { x: 315, y: 36, s: 0.95 },
-          { x: 266, y: 42, s: 0.78 },
-          { x: 222, y: 68, s: 1.05 },
-          { x: 170, y: 84, s: 0.85 },
-          { x: 112, y: 26, s: 0.72 },
-          { x: 146, y: 44, s: 0.68 },
-          { x: 66, y: 120, s: 0.82 },
-          { x: 238, y: 108, s: 0.88 },
-          { x: 196, y: 152, s: 0.76 },
-          { x: 322, y: 140, s: 0.74 },
-          { x: 288, y: 126, s: 0.64 },
+          { x: 382, y: 28, s: 1.05 },
+          { x: 322, y: 44, s: 0.92 },
+          { x: 274, y: 62, s: 1.1 },
+          { x: 215, y: 84, s: 0.95 },
+          { x: 162, y: 98, s: 0.85 },
+          { x: 118, y: 22, s: 0.82 },
+          { x: 166, y: 44, s: 0.78 },
+          { x: 78, y: 126, s: 0.92 },
+          { x: 46, y: 144, s: 0.72 },
+          { x: 282, y: 114, s: 0.96 },
+          { x: 248, y: 150, s: 0.88 },
+          { x: 220, y: 184, s: 0.8 },
+          { x: 326, y: 138, s: 0.82 },
+          { x: 386, y: 166, s: 0.86 },
         ].map((f, idx) => (
           <g key={idx} transform={`translate(${f.x - 32 * f.s}, ${f.y - 32 * f.s}) scale(${f.s})`}>
             {[0, 72, 144, 216, 288].map((deg) => (
               <ellipse
                 key={deg}
                 cx="32"
-                cy="15"
-                rx="10"
-                ry="13"
+                cy="14"
+                rx="10.5"
+                ry="13.5"
                 transform={`rotate(${deg} 32 32)`}
                 fill="#FACC15"
               />
@@ -118,38 +131,40 @@ export function Tet2027Overlay() {
         ))}
       </svg>
 
-      {/* Bottom-Left Blooming Mai Accent */}
+      {/* Bottom-Left Lush Mai Branch */}
       <svg
-        viewBox="0 0 240 160"
-        className="absolute -left-2 -bottom-2 w-52 opacity-80"
+        viewBox="0 0 280 180"
+        className="absolute -left-2 -bottom-2 w-60 opacity-90 drop-shadow-sm"
         fill="none"
       >
         <path
-          d="M0 150 C 55 128, 102 104, 168 62"
+          d="M0 170 C 68 142, 126 112, 205 64"
           stroke="#78350F"
-          strokeWidth="5.5"
+          strokeWidth="6.5"
           strokeLinecap="round"
         />
         <path
-          d="M68 120 C 102 126, 134 134, 172 146"
+          d="M84 134 C 122 140, 160 150, 206 164"
           stroke="#92400E"
-          strokeWidth="3.2"
+          strokeWidth="3.8"
           strokeLinecap="round"
         />
         {[
-          { x: 42, y: 132, s: 0.85 },
-          { x: 96, y: 106, s: 0.92 },
-          { x: 152, y: 68, s: 0.78 },
-          { x: 138, y: 136, s: 0.72 },
+          { x: 46, y: 150, s: 0.96 },
+          { x: 108, y: 122, s: 1.05 },
+          { x: 164, y: 88, s: 0.9 },
+          { x: 204, y: 64, s: 0.78 },
+          { x: 148, y: 148, s: 0.85 },
+          { x: 196, y: 160, s: 0.76 },
         ].map((f, idx) => (
           <g key={idx} transform={`translate(${f.x - 32 * f.s}, ${f.y - 32 * f.s}) scale(${f.s})`}>
             {[0, 72, 144, 216, 288].map((deg) => (
               <ellipse
                 key={deg}
                 cx="32"
-                cy="15"
-                rx="10"
-                ry="13"
+                cy="14"
+                rx="10.5"
+                ry="13.5"
                 transform={`rotate(${deg} 32 32)`}
                 fill="#FACC15"
               />
@@ -172,13 +187,13 @@ export function Tet2027Overlay() {
           className="mai-fall absolute -top-10"
         >
           {p.isFullFlower ? (
-            <MaiFlowerSvg size={p.size} className="opacity-85 drop-shadow-xs" />
+            <MaiFlowerSvg size={p.size} className="opacity-90 drop-shadow-xs" />
           ) : (
-            <svg width={p.size * 0.7} height={p.size * 0.7} viewBox="0 0 24 24" fill="none">
+            <svg width={p.size * 0.72} height={p.size * 0.72} viewBox="0 0 24 24" fill="none">
               <path
                 d="M12 2 C 17 5, 20 11, 16 18 C 13 22, 9 22, 7 18 C 4 12, 7 5, 12 2 Z"
                 fill="#FACC15"
-                opacity="0.82"
+                opacity="0.88"
               />
             </svg>
           )}
