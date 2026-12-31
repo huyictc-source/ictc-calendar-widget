@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   CheckCircle2,
@@ -18,13 +18,29 @@ interface TasksViewProps {
 
 type FilterKey = 'all' | 'today' | 'overdue' | 'ictc' | 'done';
 
+function getLocalNowParts() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const ymd = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return { ymd, nowIso: `${ymd}T${hm}` };
+}
+
 export function TasksView({ tasks, onRefresh }: TasksViewProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [newChecklistText, setNewChecklistText] = useState('');
 
-  const nowIso = new Date().toISOString().slice(0, 16);
-  const todayPrefix = new Date().toISOString().slice(0, 10);
+  // Keep selectedTask in sync when tasks refresh (e.g. completed from AlarmPopupWindow)
+  useEffect(() => {
+    if (!selectedTask) return;
+    const latest = tasks.find((t) => t.id === selectedTask.id);
+    if (latest && latest.updatedAt !== selectedTask.updatedAt) {
+      setSelectedTask(latest);
+    }
+  }, [tasks]);
+
+  const { ymd: todayPrefix, nowIso } = getLocalNowParts();
 
   const stats = useMemo(() => {
     const active = tasks.filter((t) => t.status !== 'done');
@@ -59,7 +75,8 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
 
   const createEmptyTask = () => {
     const now = new Date();
-    const due = `${now.toISOString().slice(0, 10)}T17:00:00`;
+    const { ymd } = getLocalNowParts();
+    const due = `${ymd}T17:00:00`;
     setSelectedTask({
       id: crypto.randomUUID(),
       title: '',
@@ -67,7 +84,7 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
       status: 'todo',
       priority: 'p2',
       dueAt: due,
-      remindAt: `${now.toISOString().slice(0, 10)}T16:30:00`,
+      remindAt: `${ymd}T16:30:00`,
       snoozedUntil: null,
       tags: [],
       source: 'local',
@@ -348,6 +365,7 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                     setSelectedTask({
                       ...selectedTask,
                       remindAt: e.target.value ? `${e.target.value}:00` : null,
+                      snoozedUntil: null,
                     })
                   }
                   className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 text-xs"

@@ -1,6 +1,6 @@
 use crate::db::Database;
 use crate::lunar;
-use chrono::{DateTime, Duration, Local, NaiveDateTime, TimeZone};
+use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveDateTime, TimeZone};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -60,9 +60,85 @@ fn record_fired(db: &Database, alarm: &DueAlarm) {
     }
 }
 
+fn next_solar_occurrence(start: DateTime<Local>, recurrence: &str, now: DateTime<Local>) -> Option<DateTime<Local>> {
+    if recurrence == "none" || start >= now - Duration::minutes(60) {
+        return Some(start);
+    }
+    let today = now.date_naive();
+    let time = start.time();
+    let cand_date = match recurrence {
+        "daily" => Some(today),
+        "weekly" => {
+            let days_diff = (today - start.date_naive()).num_days();
+            let rem = days_diff.rem_euclid(7);
+            Some(today - Duration::days(rem))
+        }
+        "monthly" => {
+            let d = start.day().min(28);
+            NaiveDate::from_ymd_opt(today.year(), today.month(), d)
+        }
+        "yearly" => {
+            let d = start.day().min(28);
+            NaiveDate::from_ymd_opt(today.year(), start.month(), d)
+        }
+        _ => Some(start.date_naive()),
+    }?;
+    Local.from_local_datetime(&cand_date.and_time(time)).single()
+}
+
 pub fn evaluate_due_reminders(db: &Database, now: DateTime<Local>) -> Vec<DueAlarm> {
     let mut due = Vec::new();
     let window_past = now - Duration::minutes(60);
+
+    // 0. Evaluate snoozed Event alarms stored in reminder_logs
+    let snoozed_events: Vec<(String, String, String)> = {
+        let Ok(conn) = db.conn.lock() else { return due };
+        let mut st = match conn.prepare(
+            "SELECT id, target_id, snoozed_until FROM reminder_logs
+             WHERE target_type = 'event' AND status = 'snoozed' AND snoozed_until IS NOT NULL",
+        ) {
+            Ok(s) => s,
+            Err(_) => return due,
+        };
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .ok()
+            .map(|it| it.flatten().collect())
+            .unwrap_or_default();
+        rows
+    };
+
+    for (log_id, ev_id, snoozed_str) in snoozed_events {
+        if let Some(sn_dt) = parse_local_dt(&snoozed_str) {
+            if sn_dt <= now && sn_dt >= window_past {
+                if let Ok(events) = db.list_events() {
+                    if let Some(ev) = events.into_iter().find(|e| e.id == ev_id) {
+                        let occ_key = format!("snooze:{}", sn_dt.format("%Y-%m-%dT%H:%M"));
+                        if !already_fired(db, "event", &ev.id, &occ_key) {
+                            let alarm = DueAlarm {
+                                id: Uuid::new_v4().to_string(),
+                                target_type: "event".into(),
+                                target_id: ev.id.clone(),
+                                occurrence_key: occ_key,
+                                title: ev.title.clone(),
+                                subtitle: format!("Nhắc lại • {}", ev.location),
+                                scheduled_at: sn_dt.format("%H:%M %d/%m/%Y").to_string(),
+                                source: ev.source.clone(),
+                            };
+                            record_fired(db, &alarm);
+                            if let Ok(conn) = db.conn.lock() {
+                                let _ = conn.execute(
+                                    "UPDATE reminder_logs SET status='fired', snoozed_until=NULL WHERE id=?1",
+                                    params![log_id],
+                                );
+                            }
+                            due.push(alarm);
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // 1. Evaluate Events (Solar & Lunar recurrence)
     if let Ok(events) = db.list_events() {
@@ -92,6 +168,7 @@ pub fn evaluate_due_reminders(db: &Database, now: DateTime<Local>) -> Vec<DueAla
                 }
             } else {
                 parse_local_dt(&ev.start_at)
+                    .and_then(|dt| next_solar_occurrence(dt, &ev.recurrence, now))
             };
 
             if let Some(ev_dt) = event_dt {
@@ -176,10 +253,11 @@ pub fn snooze_alarm(
         )
         .map_err(|e| e.to_string())?;
     } else {
-        // For events, record snooze status in reminder_logs
+        // Record snoozed_until on the latest event reminder log so evaluate_due_reminders re-fires it
         conn.execute(
-            "UPDATE reminder_logs SET status = 'snoozed' WHERE target_type='event' AND target_id=?1",
-            params![target_id],
+            "UPDATE reminder_logs SET status = 'snoozed', snoozed_until = ?1
+             WHERE id = (SELECT id FROM reminder_logs WHERE target_type='event' AND target_id=?2 ORDER BY fired_at DESC LIMIT 1)",
+            params![next_time, target_id],
         )
         .map_err(|e| e.to_string())?;
     }

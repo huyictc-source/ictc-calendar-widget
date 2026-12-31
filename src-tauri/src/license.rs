@@ -20,12 +20,17 @@ pub enum Plan {
 }
 
 impl Plan {
-    pub fn from_str_lossy(s: &str) -> Self {
+    pub fn from_str_strict(s: &str) -> Result<Self, String> {
         match s.to_lowercase().as_str() {
-            "pro" => Self::Pro,
-            "enterprise" => Self::Enterprise,
-            _ => Self::Free,
+            "free" => Ok(Self::Free),
+            "pro" => Ok(Self::Pro),
+            "enterprise" => Ok(Self::Enterprise),
+            other => Err(format!("Gói bản quyền không hợp lệ trong payload: {other}")),
         }
+    }
+
+    pub fn from_str_lossy(s: &str) -> Self {
+        Self::from_str_strict(s).unwrap_or(Self::Free)
     }
 
     pub fn as_str(&self) -> &'static str {
@@ -299,15 +304,17 @@ pub fn get_effective_license_status(db: &Database) -> Result<LicenseStatusRespon
     })
 }
 
-pub fn embedded_pubkey_bytes() -> [u8; 32] {
+pub fn embedded_pubkey_bytes() -> Result<[u8; 32], String> {
     use base64::engine::general_purpose::STANDARD;
     let decoded = STANDARD
         .decode(EMBEDDED_PUBKEY_B64)
-        .unwrap_or_else(|_| vec![0u8; 32]);
+        .map_err(|_| "Khóa công khai bản quyền bị lỗi cấu hình.".to_string())?;
+    if decoded.len() != 32 {
+        return Err("Độ dài khóa công khai bản quyền không hợp lệ.".to_string());
+    }
     let mut arr = [0u8; 32];
-    let len = decoded.len().min(32);
-    arr[..len].copy_from_slice(&decoded[..len]);
-    arr
+    arr.copy_from_slice(&decoded);
+    Ok(arr)
 }
 
 pub fn activate_license_with_pubkey(
@@ -325,7 +332,7 @@ pub fn activate_license_with_pubkey(
         None
     };
 
-    let plan = Plan::from_str_lossy(&payload.plan);
+    let plan = Plan::from_str_strict(&payload.plan)?;
     {
         let conn = db.conn.lock().map_err(|_| "DB lock poisoned")?;
         conn.execute(

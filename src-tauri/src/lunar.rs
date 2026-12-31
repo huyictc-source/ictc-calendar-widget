@@ -221,7 +221,7 @@ pub fn lunar_to_solar(
     if b11 - a11 > 365 {
         let leap_off = get_leap_month_offset(a11, TZ_VN);
         let mut leap_month = leap_off - 2;
-        if leap_month < 0 {
+        if leap_month <= 0 {
             leap_month += 12;
         }
         if is_leap && lunar_month as i32 != leap_month {

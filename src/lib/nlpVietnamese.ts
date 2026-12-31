@@ -28,22 +28,28 @@ export function parseVietnameseQuickAdd(
   let lunarMonth: number | undefined;
   let priority: 'p1' | 'p2' | 'p3' | 'p4' = 'p2';
 
-  // Priority detection
-  if (/\b(gấp|khẩn|p1|ưu tiên cao)\b/i.test(text)) {
+  // Priority detection (Unicode-safe boundaries for Vietnamese)
+  if (/(?:^|\s)(gấp|khẩn|p1|ưu tiên cao)(?=$|\s|[,.!])/i.test(text)) {
     priority = 'p1';
-    text = text.replace(/\b(gấp|khẩn|p1|ưu tiên cao)\b/gi, '');
+    text = text.replace(/(?:^|\s)(gấp|khẩn|p1|ưu tiên cao)(?=$|\s|[,.!])/gi, ' ');
   }
 
   // Task vs Event heuristic
-  const isTask = /\b(nhắc việc|việc|nộp|gửi|làm|hoàn thành|kiểm tra|todo)\b/i.test(text);
+  const isTask = /(?:^|\s)(nhắc việc|việc|nộp|gửi|làm|hoàn thành|kiểm tra|todo)(?=$|\s|[,.!])/i.test(text);
 
-  // Lunar date: e.g., "15/4 âm", "15/04 âm lịch"
-  const lunarMatch = text.match(/(\d{1,2})[/-](\d{1,2})\s*(?:âm lịch|âm|al)\b/i);
-  if (lunarMatch) {
+  // Lunar date: e.g., "15/4 âm", "15/04 âm lịch", or "rằm tháng 4"
+  const ramMatch = text.match(/(?:^|\s)rằm\s+tháng\s*(\d{1,2})(?=$|\s|[,.!])/i);
+  const lunarMatch = text.match(/(\d{1,2})[/-](\d{1,2})\s*(?:âm lịch|âm|al)(?=$|\s|[,.!])/i);
+  if (ramMatch) {
+    calendarType = 'lunar';
+    lunarDay = 15;
+    lunarMonth = Number(ramMatch[1]);
+    text = text.replace(ramMatch[0], ' ');
+  } else if (lunarMatch) {
     calendarType = 'lunar';
     lunarDay = Number(lunarMatch[1]);
     lunarMonth = Number(lunarMatch[2]);
-    text = text.replace(lunarMatch[0], '');
+    text = text.replace(lunarMatch[0], ' ');
   } else {
     // Solar date: e.g., "15/05" or "15/05/2027"
     const solarMatch = text.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/);

@@ -21,11 +21,17 @@ describe('parseVietnameseQuickAdd', () => {
     expect(res.date).toBe('2026-12-31');
   });
 
-  it('parses Vietnamese lunar date', () => {
+  it('parses Vietnamese lunar date and rằm tháng', () => {
     const res = parseVietnameseQuickAdd('Cúng rằm 15/4 âm', ref);
     expect(res.title).toBe('Cúng rằm');
     expect(res.calendarType).toBe('lunar');
     expect(res.lunarDay).toBe(15);
     expect(res.lunarMonth).toBe(4);
+
+    const ram = parseVietnameseQuickAdd('Lễ rằm tháng 7 ưu tiên cao', ref);
+    expect(ram.calendarType).toBe('lunar');
+    expect(ram.lunarDay).toBe(15);
+    expect(ram.lunarMonth).toBe(7);
+    expect(ram.priority).toBe('p1');
   });
 });

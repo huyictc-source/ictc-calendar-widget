@@ -307,10 +307,20 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
     );
   }
 
-  // 6. Countdown Widget
-  const nextCd = countdowns[0];
+  // 6. Countdown Widget (pick nearest upcoming, else latest)
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const parseLocalTarget = (ymdStr: string) => {
+    const [cy, cm, cdDay] = ymdStr.split('-').map(Number);
+    return new Date(cy, (cm || 1) - 1, cdDay || 1);
+  };
+  const nextCd =
+    countdowns.find((c) => parseLocalTarget(c.targetDate).getTime() >= todayStart.getTime()) ??
+    countdowns[0];
   const daysLeft = nextCd
-    ? Math.ceil((new Date(nextCd.targetDate).getTime() - Date.now()) / 86400_000)
+    ? Math.round(
+        (parseLocalTarget(nextCd.targetDate).getTime() - todayStart.getTime()) / 86400_000,
+      )
     : null;
   return (
     <WidgetShell title="Đếm ngược Deadline" widgetConfig={config}>

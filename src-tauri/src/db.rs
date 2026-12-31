@@ -121,6 +121,7 @@ impl Database {
                 occurrence_key TEXT NOT NULL,
                 status TEXT NOT NULL,
                 fired_at TEXT NOT NULL,
+                snoozed_until TEXT,
                 UNIQUE(target_type, target_id, occurrence_key)
             );
 
@@ -182,6 +183,8 @@ impl Database {
         .map_err(|e| format!("Migration failed: {e}"))?;
 
         let now = Utc::now().to_rfc3339();
+        // Ensure snoozed_until column exists on upgraded DBs
+        let _ = conn.execute("ALTER TABLE reminder_logs ADD COLUMN snoozed_until TEXT", []);
         conn.execute(
             "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (1, ?1)",
             params![now],
@@ -387,9 +390,10 @@ impl Database {
     }
 
     pub fn upsert_task(&self, task: &TaskItem) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+        let mut conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
         let tags_json = serde_json::to_string(&task.tags).unwrap_or_else(|_| "[]".into());
-        conn.execute(
+        tx.execute(
             "INSERT INTO tasks (id, title, description, status, priority, due_at, remind_at, snoozed_until,
                 tags_json, source, external_id, completed_at, updated_at, deleted_at)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
@@ -407,15 +411,16 @@ impl Database {
         )
         .map_err(|e| e.to_string())?;
 
-        conn.execute("DELETE FROM task_checklists WHERE task_id = ?1", params![task.id])
+        tx.execute("DELETE FROM task_checklists WHERE task_id = ?1", params![task.id])
             .map_err(|e| e.to_string())?;
         for (idx, item) in task.checklists.iter().enumerate() {
-            conn.execute(
+            tx.execute(
                 "INSERT INTO task_checklists (id, task_id, content, is_done, sort_order) VALUES (?1,?2,?3,?4,?5)",
                 params![item.id, task.id, item.content, item.is_done as i32, idx as i32],
             )
             .map_err(|e| e.to_string())?;
         }
+        tx.commit().map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -608,11 +613,12 @@ impl Database {
             skipped_duplicates: 0,
         };
 
-        let existing_events: std::collections::HashSet<String> = self
-            .list_events()?
-            .into_iter()
-            .map(|e| e.id)
-            .collect();
+        let existing_events: std::collections::HashSet<String> = {
+            let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+            let mut st = conn.prepare("SELECT id FROM events").map_err(|e| e.to_string())?;
+            let rows = st.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+            rows.collect::<Result<std::collections::HashSet<_>, _>>().map_err(|e| e.to_string())?
+        };
         for ev in payload.events {
             if existing_events.contains(&ev.id) {
                 summary.skipped_duplicates += 1;
@@ -622,11 +628,12 @@ impl Database {
             }
         }
 
-        let existing_tasks: std::collections::HashSet<String> = self
-            .list_tasks()?
-            .into_iter()
-            .map(|t| t.id)
-            .collect();
+        let existing_tasks: std::collections::HashSet<String> = {
+            let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
+            let mut st = conn.prepare("SELECT id FROM tasks").map_err(|e| e.to_string())?;
+            let rows = st.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+            rows.collect::<Result<std::collections::HashSet<_>, _>>().map_err(|e| e.to_string())?
+        };
         for t in payload.tasks {
             if existing_tasks.contains(&t.id) {
                 summary.skipped_duplicates += 1;

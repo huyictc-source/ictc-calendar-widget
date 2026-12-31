@@ -209,6 +209,16 @@ async fn cmd_run_sync(
     db: State<'_, Database>,
     source_id: String,
 ) -> Result<SyncLog, String> {
+    let lic = get_effective_license_status(&db)?;
+    let sources = sync::list_sync_sources(&db)?;
+    if let Some(src) = sources.iter().find(|s| s.id == source_id) {
+        if src.provider == "ictc_ics" && !lic.entitlements.allow_ics_sync {
+            return Err("Đồng bộ iCal (.ics) yêu cầu gói Pro hoặc ICTC Enterprise.".into());
+        }
+        if src.provider == "ictc_api" && !lic.entitlements.allow_ictc_api {
+            return Err("Đồng bộ 2 chiều ICTC REST API yêu cầu gói ICTC Enterprise.".into());
+        }
+    }
     let log = sync::sync_source_now(&db, &source_id).await?;
     emit_data_changed(&app);
     Ok(log)
@@ -231,7 +241,7 @@ fn cmd_activate_license(
     db: State<Database>,
     key: String,
 ) -> Result<LicenseStatusResponse, String> {
-    let pubkey = embedded_pubkey_bytes();
+    let pubkey = embedded_pubkey_bytes()?;
     let res = activate_license_with_pubkey(&db, &key, &pubkey)?;
     emit_data_changed(&app);
     Ok(res)
@@ -243,6 +253,13 @@ fn cmd_clear_license(
     db: State<Database>,
 ) -> Result<LicenseStatusResponse, String> {
     let res = clear_license(&db)?;
+    if let Ok(widgets) = db.list_widgets() {
+        for w in widgets {
+            if !w.visible {
+                let _ = windows::open_or_sync_widget_window(&app, &w);
+            }
+        }
+    }
     emit_data_changed(&app);
     Ok(res)
 }
@@ -316,16 +333,25 @@ fn cmd_snooze_alarm(
 }
 
 #[tauri::command]
-fn cmd_complete_alarm(
+async fn cmd_complete_alarm(
     app: AppHandle,
-    db: State<Database>,
-    pending: State<PendingAlarms>,
+    db: State<'_, Database>,
+    pending: State<'_, PendingAlarms>,
     alarm_id: String,
     target_type: String,
     target_id: String,
     occurrence_key: String,
 ) -> Result<(), String> {
     reminder::complete_alarm(&db, &target_type, &target_id, &occurrence_key)?;
+    if target_type == "task" {
+        if let Ok(tasks) = db.list_tasks() {
+            if let Some(t) = tasks.into_iter().find(|x| x.id == target_id && x.source == "ictc_api") {
+                if let Some(ref ext_id) = t.external_id {
+                    let _ = sync::push_task_status_to_ictc(&db, ext_id, "done").await;
+                }
+            }
+        }
+    }
     if let Ok(mut list) = pending.0.lock() {
         list.retain(|a| a.id != alarm_id);
     }
@@ -428,9 +454,20 @@ pub fn run() {
                         if let Some(db) = app.try_state::<Database>() {
                             if let Ok(widgets) = db.list_widgets() {
                                 let any_visible = widgets.iter().any(|w| w.visible);
+                                let max_w = get_effective_license_status(&db)
+                                    .map(|l| l.entitlements.max_widgets)
+                                    .unwrap_or(2);
+                                let mut shown = 0usize;
                                 for mut w in widgets {
-                                    if any_visible && w.visible {
-                                        w.visible = false;
+                                    if any_visible {
+                                        if w.visible {
+                                            w.visible = false;
+                                            let _ = db.upsert_widget(&w);
+                                            let _ = windows::open_or_sync_widget_window(app, &w);
+                                        }
+                                    } else if shown < max_w {
+                                        w.visible = true;
+                                        shown += 1;
                                         let _ = db.upsert_widget(&w);
                                         let _ = windows::open_or_sync_widget_window(app, &w);
                                     }
@@ -458,6 +495,13 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+
+            // Hide hub window when started with --minimized (autostart)
+            if std::env::args().any(|a| a == "--minimized") {
+                if let Some(hub) = app.get_webview_window("hub") {
+                    let _ = hub.hide();
+                }
+            }
 
             // Close-to-tray behavior on main Hub window
             if let Some(hub) = app.get_webview_window("hub") {

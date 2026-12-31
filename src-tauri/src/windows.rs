@@ -35,24 +35,37 @@ pub fn open_or_sync_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result
 
     let app_clone = app.clone();
     let wid = cfg.widget_id.clone();
+    let win_clone = win.clone();
     win.on_window_event(move |event| match event {
         tauri::WindowEvent::Moved(pos) => {
+            if pos.x < -10000 || pos.y < -10000 {
+                return;
+            }
+            let scale = win_clone.scale_factor().unwrap_or(1.0);
+            let lx = (pos.x as f64 / scale).round() as i32;
+            let ly = (pos.y as f64 / scale).round() as i32;
             if let Some(db) = app_clone.try_state::<Database>() {
                 if let Ok(mut list) = db.list_widgets() {
                     if let Some(w) = list.iter_mut().find(|w| w.widget_id == wid) {
-                        w.x = pos.x;
-                        w.y = pos.y;
+                        w.x = lx;
+                        w.y = ly;
                         let _ = db.upsert_widget(w);
                     }
                 }
             }
         }
         tauri::WindowEvent::Resized(size) => {
+            if size.width < 120 || size.height < 120 {
+                return;
+            }
+            let scale = win_clone.scale_factor().unwrap_or(1.0);
+            let lw = (size.width as f64 / scale).round() as u32;
+            let lh = (size.height as f64 / scale).round() as u32;
             if let Some(db) = app_clone.try_state::<Database>() {
                 if let Ok(mut list) = db.list_widgets() {
                     if let Some(w) = list.iter_mut().find(|w| w.widget_id == wid) {
-                        w.width = size.width;
-                        w.height = size.height;
+                        w.width = lw;
+                        w.height = lh;
                         let _ = db.upsert_widget(w);
                     }
                 }

@@ -163,7 +163,9 @@ pub fn list_sync_logs(db: &Database, limit: i32) -> Result<Vec<SyncLog>, String>
 }
 
 fn parse_ics_datetime(val: &str) -> (String, bool) {
-    let clean = val.trim().trim_end_matches('Z');
+    let trimmed = val.trim();
+    let is_utc = trimmed.ends_with('Z');
+    let clean = trimmed.trim_end_matches('Z');
     if clean.len() == 8 && clean.chars().all(|c| c.is_ascii_digit()) {
         return (
             format!("{}-{}-{}T08:00:00", &clean[0..4], &clean[4..6], &clean[6..8]),
@@ -171,18 +173,23 @@ fn parse_ics_datetime(val: &str) -> (String, bool) {
         );
     }
     if clean.len() >= 15 && clean.as_bytes()[8] == b'T' {
-        return (
-            format!(
-                "{}-{}-{}T{}:{}:{}",
-                &clean[0..4],
-                &clean[4..6],
-                &clean[6..8],
-                &clean[9..11],
-                &clean[11..13],
-                &clean[13..15]
-            ),
-            false,
+        let iso = format!(
+            "{}-{}-{}T{}:{}:{}",
+            &clean[0..4],
+            &clean[4..6],
+            &clean[6..8],
+            &clean[9..11],
+            &clean[11..13],
+            &clean[13..15]
         );
+        if is_utc {
+            if let Ok(ndt) = chrono::NaiveDateTime::parse_from_str(&iso, "%Y-%m-%dT%H:%M:%S") {
+                let utc_dt = chrono::DateTime::<Utc>::from_naive_utc_and_offset(ndt, Utc);
+                let local_dt = utc_dt.with_timezone(&Local);
+                return (local_dt.format("%Y-%m-%dT%H:%M:%S").to_string(), false);
+            }
+        }
+        return (iso, false);
     }
     (clean.to_string(), false)
 }
@@ -210,9 +217,21 @@ pub fn parse_ics_content(ics: &str) -> Result<(Vec<SyncedEventDto>, Vec<SyncedTa
     let mut due: Option<String> = None;
     let mut status = "todo".to_string();
     let mut all_day = false;
+    let mut in_valarm = false;
 
     for raw_line in unfolded.lines() {
         let line = raw_line.trim();
+        if line == "BEGIN:VALARM" {
+            in_valarm = true;
+            continue;
+        }
+        if line == "END:VALARM" {
+            in_valarm = false;
+            continue;
+        }
+        if in_valarm {
+            continue;
+        }
         if line == "BEGIN:VEVENT" {
             mode = Some("VEVENT");
             uid.clear();
@@ -435,28 +454,43 @@ fn apply_synced_items(
         pulled += 1;
     }
 
+    let existing_tasks: std::collections::HashMap<String, TaskItem> = db
+        .list_tasks()?
+        .into_iter()
+        .map(|t| (t.id.clone(), t))
+        .collect();
+
     for t in tasks {
         let local_id = format!("{provider}:{}", t.external_id);
+        let prev = existing_tasks.get(&local_id);
+        // Preserve local checklists, snooze, completed_at, and local 'done' completion state
+        let preserved_status = match prev {
+            Some(existing) if existing.status == "done" && t.status != "done" => existing.status.clone(),
+            _ => t.status,
+        };
         let task = TaskItem {
             id: local_id,
             title: t.title,
             description: t.description,
-            status: t.status,
+            status: preserved_status,
             priority: t.priority,
             due_at: t.due_at,
             remind_at: t.remind_at,
-            snoozed_until: None,
-            tags: vec!["ICTC".into()],
+            snoozed_until: prev.and_then(|p| p.snoozed_until.clone()),
+            tags: prev
+                .map(|p| p.tags.clone())
+                .filter(|tg| !tg.is_empty())
+                .unwrap_or_else(|| vec!["ICTC".into()]),
             source: provider.into(),
             external_id: Some(t.external_id),
-            completed_at: None,
+            completed_at: prev.and_then(|p| p.completed_at.clone()),
             updated_at: now.clone(),
             deleted_at: if t.deleted {
                 Some(t.deleted_at.unwrap_or_else(|| now.clone()))
             } else {
                 t.deleted_at
             },
-            checklists: Vec::new(),
+            checklists: prev.map(|p| p.checklists.clone()).unwrap_or_default(),
         };
         db.upsert_task(&task)?;
         pulled += 1;
@@ -513,7 +547,8 @@ pub async fn sync_source_now(db: &Database, source_id: &str) -> Result<SyncLog, 
                     let base = endpoint_url.trim_end_matches('/');
                     let url = match last_sync_at {
                         Some(ref since) if !since.is_empty() => {
-                            format!("{base}/api/v1/schedule?since={since}")
+                            let encoded = since.replace('+', "%2B");
+                            format!("{base}/api/v1/schedule?since={encoded}")
                         }
                         _ => format!("{base}/api/v1/schedule"),
                     };
@@ -677,5 +712,21 @@ mod tests {
         // Malformed ICS must fail cleanly without wiping existing data (Review Focus #5)
         assert!(parse_ics_content("NOT A CALENDAR").is_err());
         assert_eq!(db.list_events().unwrap().len(), 3);
+
+        // Re-syncing ICTC demo MUST preserve local checklists & done status
+        let mut t0 = db.list_tasks().unwrap()[0].clone();
+        t0.status = "done".into();
+        t0.checklists.push(crate::models::TaskChecklistItem {
+            id: "cl-local-1".into(),
+            task_id: t0.id.clone(),
+            content: "Kiểm tra số liệu".into(),
+            is_done: true,
+            sort_order: 0,
+        });
+        db.upsert_task(&t0).unwrap();
+        let _ = sync_source_now(&db, "ictc-demo-default").await.unwrap();
+        let after = db.list_tasks().unwrap().into_iter().find(|x| x.id == t0.id).unwrap();
+        assert_eq!(after.status, "done");
+        assert_eq!(after.checklists.len(), 1);
     }
 }

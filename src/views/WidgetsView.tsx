@@ -270,8 +270,12 @@ export function WidgetsView({ license }: WidgetsViewProps) {
           </div>
           <div className="space-y-2 max-h-48 overflow-auto text-xs">
             {countdowns.map((cd) => {
-              const daysLeft = Math.ceil(
-                (new Date(cd.targetDate).getTime() - Date.now()) / 86400_000,
+              const [cy, cm, cdDay] = cd.targetDate.split('-').map(Number);
+              const todayStart = new Date();
+              todayStart.setHours(0, 0, 0, 0);
+              const targetLocal = new Date(cy, (cm || 1) - 1, cdDay || 1);
+              const daysLeft = Math.round(
+                (targetLocal.getTime() - todayStart.getTime()) / 86400_000,
               );
               return (
                 <div
