@@ -2,43 +2,75 @@
   --font-heading: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --font-body: 'Noto Sans', system-ui, -apple-system, sans-serif;
 
+  /* Brand & Semantic Palette — UI/UX Pro Max */
   --color-primary: #0D9488;
   --color-primary-hover: #0F766E;
+  --color-primary-soft: rgba(13, 148, 136, 0.1);
   --color-on-primary: #FFFFFF;
+
   --color-secondary: #14B8A6;
   --color-accent: #EA580C;
   --color-accent-hover: #C2410C;
+  --color-accent-soft: rgba(234, 88, 12, 0.1);
   --color-on-accent: #FFFFFF;
 
-  --color-background: #F0FDFA;
+  /* Layered Surfaces (Light) */
+  --color-background: #F3F8F7;
   --color-surface: #FFFFFF;
-  --color-surface-muted: #F1F5F9;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-muted: #ECF3F2;
+  --color-surface-glass: rgba(255, 255, 255, 0.88);
+
+  /* Typography & Borders (WCAG AA >= 4.5:1) */
   --color-foreground: #0F172A;
   --color-muted-foreground: #475569;
-  --color-border: #CBD5E1;
+  --color-border: #DCE6E5;
+  --color-border-strong: #C2D4D2;
   --color-border-teal: #99F6E4;
+
   --color-destructive: #DC2626;
   --color-on-destructive: #FFFFFF;
   --color-ring: #0D9488;
+
+  /* Elevation & Motion */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+  --shadow-widget: 0 14px 32px -6px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.08);
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-theme='dark'] {
   --color-primary: #14B8A6;
   --color-primary-hover: #2DD4BF;
+  --color-primary-soft: rgba(20, 184, 166, 0.15);
   --color-on-primary: #042F2E;
+
   --color-secondary: #0D9488;
   --color-accent: #F97316;
   --color-accent-hover: #FB923C;
-  --color-on-accent: #0F172A;
+  --color-accent-soft: rgba(249, 115, 22, 0.16);
+  --color-on-accent: #0B1318;
 
-  --color-background: #0B1318;
-  --color-surface: #111C22;
-  --color-surface-muted: #182730;
+  /* Deep OLED-friendly Slate Surfaces */
+  --color-background: #091015;
+  --color-surface: #101A21;
+  --color-surface-elevated: #15232C;
+  --color-surface-muted: #182731;
+  --color-surface-glass: rgba(16, 26, 33, 0.86);
+
   --color-foreground: #F1F5F9;
   --color-muted-foreground: #94A3B8;
-  --color-border: #1E2E36;
+  --color-border: #1E2F3A;
+  --color-border-strong: #2B4150;
   --color-border-teal: #115E59;
+
   --color-destructive: #EF4444;
   --color-on-destructive: #FFFFFF;
-  --color-ring: #14B8A6;
+  --color-ring: #2DD4BF;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 4px 14px -4px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-elevated: 0 16px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-widget: 0 18px 40px -6px rgba(0, 0, 0, 0.6);
 }

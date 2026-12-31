@@ -38,7 +38,7 @@ export function AlarmPopupWindow({ alarmId }: { alarmId?: string }) {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl border-2 border-[var(--color-accent)] bg-[var(--color-surface)] p-4 text-[var(--color-foreground)]">
+    <div className="widget-glass flex h-screen w-screen flex-col justify-between overflow-hidden rounded-2xl border-2 border-[var(--color-accent)] p-4 text-[var(--color-foreground)]">
       <div data-tauri-drag-region className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-accent)] text-white shrink-0">

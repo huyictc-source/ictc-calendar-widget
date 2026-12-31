@@ -10,6 +10,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   html.widget-transparent,
@@ -20,6 +21,7 @@
 
   h1, h2, h3, h4, .font-heading {
     font-family: var(--font-heading);
+    letter-spacing: -0.015em;
   }
 
   button, [role="button"], a, select, input[type="checkbox"] {
@@ -30,6 +32,60 @@
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
   }
+
+  /* Refined thin scrollbars for desktop feel */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-muted-foreground);
+  }
+}
+
+.card-bento {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.widget-glass {
+  background-color: var(--color-surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-widget);
+}
+
+.hero-teal-gradient {
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 55%, #115E59 100%);
+}
+
+[data-theme='dark'] .hero-teal-gradient {
+  background: linear-gradient(135deg, #0F766E 0%, #115E59 55%, #134E4A 100%);
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeSlideUp 200ms var(--ease-ui) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

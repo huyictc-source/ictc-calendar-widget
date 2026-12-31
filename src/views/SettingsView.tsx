@@ -123,7 +123,7 @@ export function SettingsView({
       <h1 className="font-heading text-xl font-bold">Cài đặt, Bản quyền & Cập nhật</h1>
 
       {/* 1. Commercial License Section */}
-      <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-3.5">
+      <section className="card-bento p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-[var(--color-primary)]" />
@@ -200,7 +200,7 @@ export function SettingsView({
       </section>
 
       {/* 2. Auto-Updater Section */}
-      <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-3">
+      <section className="card-bento p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-heading text-base font-bold">Cập nhật phiên bản mới (Auto-Update)</h2>
@@ -254,7 +254,7 @@ export function SettingsView({
       </section>
 
       {/* 3. System Preferences & Alarm Test */}
-      <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-3 text-sm">
+      <section className="card-bento p-5 space-y-3 text-sm">
         <h2 className="font-heading text-base font-bold">Hệ thống & Nhắc nhở</h2>
         <div className="space-y-2.5 text-xs">
           <label className="flex items-center justify-between">
@@ -296,7 +296,7 @@ export function SettingsView({
       </section>
 
       {/* 4. Backup & Portability */}
-      <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-3">
+      <section className="card-bento p-5 space-y-3">
         <h2 className="font-heading text-base font-bold">Sao lưu & Di chuyển dữ liệu</h2>
         <div className="flex flex-wrap items-center gap-2.5">
           <button

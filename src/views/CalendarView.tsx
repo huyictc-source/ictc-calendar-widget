@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -16,6 +17,7 @@ interface CalendarViewProps {
   events: CalendarEvent[];
   tasks: TaskItem[];
   onRefresh: () => Promise<void>;
+  onNotify?: (kind: 'success' | 'error', text: string) => void;
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -26,11 +28,11 @@ function toYmd(d: Date): string {
   ).padStart(2, '0')}`;
 }
 
-export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
-  const today = useMemo(() => new Date(), []);
-  const todayYmd = toYmd(today);
-  const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth() + 1);
+export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarViewProps) {
+  const now = new Date();
+  const todayYmd = toYmd(now);
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
   const [selectedDate, setSelectedDate] = useState(todayYmd);
   const [viewMode, setViewMode] = useState<'month' | 'year'>('month');
   const [daysInfo, setDaysInfo] = useState<DayCalendarInfo[]>([]);
@@ -41,8 +43,8 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
   }, [year, month]);
 
   const firstWeekday = useMemo(() => {
-    const jsDay = new Date(year, month - 1, 1).getDay(); // 0=Sun..6=Sat
-    return jsDay === 0 ? 6 : jsDay - 1; // Mon=0..Sun=6
+    const jsDay = new Date(year, month - 1, 1).getDay();
+    return jsDay === 0 ? 6 : jsDay - 1;
   }, [year, month]);
 
   const selectedInfo = useMemo(
@@ -56,7 +58,8 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
         if (e.calendarType === 'lunar' && selectedInfo) {
           return (
             e.lunarDay === selectedInfo.lunar.day &&
-            e.lunarMonth === selectedInfo.lunar.month
+            e.lunarMonth === selectedInfo.lunar.month &&
+            e.lunarLeap === selectedInfo.lunar.isLeap
           );
         }
         return e.startAt.startsWith(selectedDate);
@@ -86,52 +89,65 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
     }
   };
 
+  const selectedDayNum = Number(selectedDate.slice(8, 10));
+  const selectedMonthNum = Number(selectedDate.slice(5, 7));
+  const selectedYearNum = Number(selectedDate.slice(0, 4));
+  const selectedWeekdayLabel = [
+    'Chủ nhật',
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy',
+  ][new Date(selectedYearNum, selectedMonthNum - 1, selectedDayNum).getDay()];
+
   return (
-    <div className="flex h-full gap-5">
-      {/* Main Calendar Area */}
-      <div className="flex flex-1 flex-col rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+    <div className="flex h-full gap-5 animate-fade-in">
+      {/* Main Bento Calendar Grid */}
+      <div className="card-bento flex flex-1 flex-col p-5 overflow-hidden">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={prevMonth}
               aria-label="Tháng trước"
-              className="rounded-md border border-[var(--color-border)] p-1.5 hover:bg-[var(--color-surface-muted)]"
+              className="rounded-xl border border-[var(--color-border)] p-2 hover:bg-[var(--color-surface-muted)] transition-colors"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <h1 className="min-w-[160px] text-center font-heading text-lg font-bold">
-              {viewMode === 'month' ? `Tháng ${month} / ${year}` : `Lịch Năm ${year}`}
+            <h1 className="min-w-[175px] text-center font-heading text-lg font-bold">
+              {viewMode === 'month' ? `Tháng ${month}, ${year}` : `Lịch Năm ${year}`}
             </h1>
             <button
               type="button"
               onClick={nextMonth}
               aria-label="Tháng sau"
-              className="rounded-md border border-[var(--color-border)] p-1.5 hover:bg-[var(--color-surface-muted)]"
+              className="rounded-xl border border-[var(--color-border)] p-2 hover:bg-[var(--color-surface-muted)] transition-colors"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => {
-                setYear(today.getFullYear());
-                setMonth(today.getMonth() + 1);
+                setYear(now.getFullYear());
+                setMonth(now.getMonth() + 1);
                 setSelectedDate(todayYmd);
               }}
-              className="ml-1 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--color-surface-muted)]"
+              className="ml-1 rounded-xl border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--color-surface-muted)] transition-colors"
             >
               Hôm nay
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-md border border-[var(--color-border)] p-0.5 text-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('month')}
-                className={`rounded px-2.5 py-1 font-medium ${
+                className={`rounded-lg px-3 py-1 font-semibold transition-colors ${
                   viewMode === 'month'
-                    ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]'
+                    ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
                     : 'text-[var(--color-muted-foreground)]'
                 }`}
               >
@@ -140,9 +156,9 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
               <button
                 type="button"
                 onClick={() => setViewMode('year')}
-                className={`rounded px-2.5 py-1 font-medium ${
+                className={`rounded-lg px-3 py-1 font-semibold transition-colors ${
                   viewMode === 'year'
-                    ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]'
+                    ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
                     : 'text-[var(--color-muted-foreground)]'
                 }`}
               >
@@ -152,36 +168,41 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
             <button
               type="button"
               onClick={() => setEditingEvent(null)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--color-on-primary)] shadow-[var(--shadow-xs)] hover:bg-[var(--color-primary-hover)] transition-colors"
             >
-              <Plus className="h-3.5 w-3.5" /> Thêm sự kiện
+              <Plus className="h-4 w-4" aria-hidden="true" /> Thêm sự kiện
             </button>
           </div>
         </div>
 
         {viewMode === 'month' ? (
-          <div className="flex-1 flex flex-col">
-            <div className="grid grid-cols-7 border-b border-[var(--color-border)] pb-2 text-center text-xs font-semibold text-[var(--color-muted-foreground)]">
+          <div className="flex flex-1 flex-col min-h-0">
+            <div className="grid grid-cols-7 pb-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted-foreground)]">
               {WEEKDAYS.map((w, idx) => (
                 <div key={w} className={idx >= 5 ? 'text-[var(--color-accent)]' : ''}>
                   {w}
                 </div>
               ))}
             </div>
-            <div className="mt-2 grid flex-1 grid-cols-7 gap-1.5">
+
+            <div className="grid flex-1 grid-cols-7 gap-2 auto-rows-fr">
               {Array.from({ length: firstWeekday }).map((_, i) => (
-                <div key={`pad-${i}`} />
+                <div key={`pad-${i}`} className="rounded-xl bg-[var(--color-background)]/40" />
               ))}
-              {daysInfo.map((d) => {
+              {daysInfo.map((d, idx) => {
+                const colIdx = (firstWeekday + idx) % 7;
+                const isWeekend = colIdx >= 5;
                 const isToday = d.solarDate === todayYmd;
                 const isSelected = d.solarDate === selectedDate;
-                const evCount = events.filter(
+                const isSpecialLunar = d.lunar.day === 1 || d.lunar.day === 15;
+                const matchedEvents = events.filter(
                   (e) =>
                     e.startAt.startsWith(d.solarDate) ||
                     (e.calendarType === 'lunar' &&
                       e.lunarDay === d.lunar.day &&
-                      e.lunarMonth === d.lunar.month),
-                ).length;
+                      e.lunarMonth === d.lunar.month &&
+                      e.lunarLeap === d.lunar.isLeap),
+                );
                 const tkCount = tasks.filter(
                   (t) => t.status !== 'done' && t.dueAt?.startsWith(d.solarDate),
                 ).length;
@@ -191,26 +212,30 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
                     key={d.solarDate}
                     type="button"
                     onClick={() => setSelectedDate(d.solarDate)}
-                    className={`flex flex-col justify-between rounded-md border p-2 text-left transition-colors duration-150 ${
+                    className={`group flex flex-col justify-between rounded-xl border p-2 text-left transition-all duration-150 overflow-hidden ${
                       isSelected
-                        ? 'border-[var(--color-primary)] bg-[var(--color-background)] ring-1 ring-[var(--color-primary)]'
-                        : 'border-[var(--color-border)] hover:bg-[var(--color-surface-muted)]'
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] ring-1 ring-[var(--color-primary)]'
+                        : isWeekend
+                          ? 'border-[var(--color-border)] bg-[var(--color-background)]/75 hover:border-[var(--color-primary)]/50'
+                          : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)]/60 hover:border-[var(--color-border-strong)]'
                     }`}
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-1">
                       <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold ${
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold tabular-nums ${
                           isToday
-                            ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]'
-                            : ''
+                            ? 'bg-[var(--color-primary)] text-white shadow-[var(--shadow-xs)]'
+                            : isWeekend
+                              ? 'text-[var(--color-accent)]'
+                              : ''
                         }`}
                       >
                         {Number(d.solarDate.slice(8, 10))}
                       </span>
                       <span
-                        className={`text-[11px] font-medium ${
-                          d.lunar.day === 1 || d.lunar.day === 15
-                            ? 'text-[var(--color-accent)] font-semibold'
+                        className={`rounded px-1 py-0.5 text-[10px] font-semibold tabular-nums ${
+                          isSpecialLunar
+                            ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                             : 'text-[var(--color-muted-foreground)]'
                         }`}
                       >
@@ -220,22 +245,33 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
                       </span>
                     </div>
 
-                    {d.holidays.length > 0 && (
-                      <div className="mt-1 truncate rounded bg-orange-100 px-1 py-0.5 text-[10px] font-semibold text-orange-800">
-                        {d.holidays[0]}
-                      </div>
-                    )}
-
-                    <div className="mt-auto flex items-center gap-1 pt-1">
-                      {evCount > 0 && (
-                        <span className="inline-block rounded-full bg-[var(--color-primary)] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                          {evCount} lịch
-                        </span>
+                    <div className="mt-1 space-y-1 min-h-0">
+                      {d.holidays.length > 0 && (
+                        <div className="truncate rounded-md bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 dark:text-orange-300">
+                          {d.holidays[0]}
+                        </div>
                       )}
-                      {tkCount > 0 && (
-                        <span className="inline-block rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                          {tkCount} việc
-                        </span>
+                      {matchedEvents.slice(0, 1).map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="truncate rounded-md bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-primary)]"
+                        >
+                          {ev.title}
+                        </div>
+                      ))}
+                      {(matchedEvents.length > 1 || tkCount > 0) && (
+                        <div className="flex items-center gap-1 text-[9px] font-bold">
+                          {matchedEvents.length > 1 && (
+                            <span className="text-[var(--color-primary)]">
+                              +{matchedEvents.length - 1} lịch
+                            </span>
+                          )}
+                          {tkCount > 0 && (
+                            <span className="rounded bg-[var(--color-accent)] px-1 text-white">
+                              {tkCount} việc
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </button>
@@ -244,11 +280,12 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3 overflow-auto">
+          <div className="grid grid-cols-3 lg:grid-cols-4 gap-3 overflow-auto">
             {Array.from({ length: 12 }).map((_, idx) => {
               const m = idx + 1;
               const prefix = `${year}-${String(m).padStart(2, '0')}`;
               const count = events.filter((e) => e.startAt.startsWith(prefix)).length;
+              const isCurMonth = year === now.getFullYear() && m === now.getMonth() + 1;
               return (
                 <button
                   key={m}
@@ -257,11 +294,23 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
                     setMonth(m);
                     setViewMode('month');
                   }}
-                  className="rounded-lg border border-[var(--color-border)] p-4 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] transition-colors"
+                  className={`rounded-2xl border p-4 text-left transition-all hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] ${
+                    isCurMonth
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)]'
+                  }`}
                 >
-                  <div className="font-heading text-sm font-bold">Tháng {m}</div>
-                  <div className="mt-1 text-xs text-[var(--color-muted-foreground)]">
-                    {count} sự kiện đã lên lịch
+                  <div className="flex items-center justify-between">
+                    <span className="font-heading text-sm font-bold">Tháng {m}</span>
+                    {isCurMonth && (
+                      <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[10px] font-bold text-white">
+                        Hiện tại
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">
+                    <CalendarIcon className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                    <span>{count} sự kiện</span>
                   </div>
                 </button>
               );
@@ -270,31 +319,52 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
         )}
       </div>
 
-      {/* Right Detail Panel — Lịch Vạn Niên & Sự kiện trong ngày */}
-      <aside className="flex w-80 shrink-0 flex-col gap-4">
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
-              Lịch Vạn Niên
-            </span>
-            {selectedInfo?.isHoangDao && (
-              <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                <Sparkles className="h-3 w-3" /> Ngày Hoàng Đạo
+      {/* Right Column: Lịch Vạn Niên Hero Card + Day Agenda */}
+      <aside className="flex w-84 shrink-0 flex-col gap-4">
+        <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
+          <div className="hero-teal-gradient p-4 text-white">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-100">
+                {selectedWeekdayLabel} • Tháng {selectedMonthNum}/{selectedYearNum}
               </span>
-            )}
+              {selectedInfo?.isHoangDao && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur px-2 py-0.5 text-[10px] font-bold text-white">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" /> Hoàng Đạo
+                </span>
+              )}
+            </div>
+            <div className="mt-2 flex items-baseline gap-3">
+              <span className="font-heading text-5xl font-bold leading-none tabular-nums">
+                {selectedDayNum}
+              </span>
+              {selectedInfo && (
+                <div className="text-xs text-teal-50">
+                  <div className="font-bold text-amber-300">
+                    Âm lịch {selectedInfo.lunar.day}/{selectedInfo.lunar.month}
+                    {selectedInfo.lunar.isLeap ? ' (Nhuận)' : ''}
+                  </div>
+                  <div className="mt-0.5 opacity-90">
+                    Năm {selectedInfo.lunar.canChiYear}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="mt-2 font-heading text-2xl font-bold">{selectedDate}</div>
+
           {selectedInfo && (
-            <div className="mt-2 space-y-1 text-xs text-[var(--color-muted-foreground)]">
-              <div className="text-sm font-semibold text-[var(--color-accent)]">
-                Âm lịch: {selectedInfo.lunar.day}/{selectedInfo.lunar.month}
-                {selectedInfo.lunar.isLeap ? ' (Nhuận)' : ''} năm {selectedInfo.lunar.canChiYear}
-              </div>
-              <div>
-                Ngày {selectedInfo.lunar.canChiDay} • Tháng {selectedInfo.lunar.canChiMonth}
+            <div className="p-3.5 space-y-2 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-[var(--color-background)] px-2.5 py-2 border border-[var(--color-border)]">
+                  <div className="text-[10px] text-[var(--color-muted-foreground)]">Ngày Can Chi</div>
+                  <div className="mt-0.5 font-semibold">{selectedInfo.lunar.canChiDay}</div>
+                </div>
+                <div className="rounded-lg bg-[var(--color-background)] px-2.5 py-2 border border-[var(--color-border)]">
+                  <div className="text-[10px] text-[var(--color-muted-foreground)]">Tháng Can Chi</div>
+                  <div className="mt-0.5 font-semibold">{selectedInfo.lunar.canChiMonth}</div>
+                </div>
               </div>
               {selectedInfo.holidays.length > 0 && (
-                <div className="mt-2 rounded-md bg-orange-50 px-2.5 py-1.5 font-medium text-orange-900 border border-orange-200">
+                <div className="rounded-xl bg-orange-500/12 border border-orange-500/30 px-3 py-2 font-semibold text-orange-800 dark:text-orange-300">
                   {selectedInfo.holidays.join(' • ')}
                 </div>
               )}
@@ -302,16 +372,25 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
           )}
         </div>
 
-        <div className="flex-1 overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <h2 className="font-heading text-sm font-bold">
-            Lịch & Việc ngày {selectedDate.slice(8, 10)}/{selectedDate.slice(5, 7)}
-          </h2>
+        {/* Day Agenda Card */}
+        <div className="card-bento flex flex-1 flex-col p-4 overflow-hidden">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-heading text-sm font-bold">
+              Lịch trình ngày {selectedDayNum}/{selectedMonthNum}
+            </h2>
+            <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[11px] font-bold text-[var(--color-primary)]">
+              {dayEvents.length + dayTasks.length}
+            </span>
+          </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="flex-1 overflow-auto space-y-2 pr-1">
             {dayEvents.length === 0 && dayTasks.length === 0 && (
-              <p className="text-xs text-[var(--color-muted-foreground)]">
-                Không có sự kiện hay đầu việc nào trong ngày này.
-              </p>
+              <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center">
+                <CalendarIcon className="h-6 w-6 text-[var(--color-muted-foreground)]/50 mb-1.5" aria-hidden="true" />
+                <p className="text-xs text-[var(--color-muted-foreground)]">
+                  Ngày trống. Bấm "Thêm sự kiện" hoặc nhập nhanh trên thanh lệnh.
+                </p>
+              </div>
             )}
 
             {dayEvents.map((ev) => (
@@ -319,28 +398,29 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
                 key={ev.id}
                 type="button"
                 onClick={() => setEditingEvent(ev)}
-                className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] p-2.5 text-left hover:border-[var(--color-primary)] transition-colors"
+                className="w-full rounded-xl border border-[var(--color-border)] border-l-4 border-l-[var(--color-primary)] bg-[var(--color-background)] p-3 text-left hover:bg-[var(--color-surface-muted)] transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-xs truncate">{ev.title}</span>
                   {ev.source !== 'local' && (
-                    <span className="shrink-0 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
+                    <span className="shrink-0 rounded-md bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                       ICTC
                     </span>
                   )}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-muted-foreground)]">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> {ev.startAt.slice(11, 16) || 'Cả ngày'}
+                <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--color-muted-foreground)]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[var(--color-foreground)]">
+                    <Clock className="h-3 w-3 text-[var(--color-primary)]" aria-hidden="true" />{' '}
+                    {ev.startAt.slice(11, 16) || 'Cả ngày'}
                   </span>
                   {ev.location && (
                     <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin className="h-3 w-3" /> {ev.location}
+                      <MapPin className="h-3 w-3" aria-hidden="true" /> {ev.location}
                     </span>
                   )}
                   {ev.remindBeforeMin !== null && (
-                    <span className="inline-flex items-center gap-1">
-                      <Bell className="h-3 w-3" /> -{ev.remindBeforeMin}p
+                    <span className="inline-flex items-center gap-1 text-[var(--color-accent)]">
+                      <Bell className="h-3 w-3" aria-hidden="true" /> -{ev.remindBeforeMin}p
                     </span>
                   )}
                 </div>
@@ -350,11 +430,11 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
             {dayTasks.map((tk) => (
               <div
                 key={tk.id}
-                className="rounded-md border border-[var(--color-border)] p-2.5 text-xs"
+                className="rounded-xl border border-[var(--color-border)] border-l-4 border-l-[var(--color-accent)] bg-[var(--color-surface)] p-2.5 text-xs"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`font-medium ${
+                    className={`font-medium truncate ${
                       tk.status === 'done'
                         ? 'line-through text-[var(--color-muted-foreground)]'
                         : ''
@@ -362,7 +442,7 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
                   >
                     {tk.title}
                   </span>
-                  <span className="rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold uppercase">
+                  <span className="shrink-0 rounded-md bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[10px] font-bold uppercase">
                     {tk.priority}
                   </span>
                 </div>
@@ -380,10 +460,12 @@ export function CalendarView({ events, tasks, onRefresh }: CalendarViewProps) {
           onSave={async (ev) => {
             await api.upsertEvent(ev);
             await onRefresh();
+            onNotify?.('success', `Đã lưu sự kiện "${ev.title}".`);
           }}
           onDelete={async (id) => {
             await api.deleteEvent(id);
             await onRefresh();
+            onNotify?.('success', 'Đã xóa sự kiện.');
           }}
         />
       )}

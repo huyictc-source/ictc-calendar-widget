@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Pause, Play, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Circle, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
 import { api } from '../lib/tauri';
 import { playAlarmChime } from '../lib/sound';
 import type {
@@ -24,6 +24,8 @@ function todayYmd(): string {
   ).padStart(2, '0')}`;
 }
 
+const POMO_TOTAL = 25 * 60;
+
 export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteProps) {
   const [config, setConfig] = useState<WidgetConfig | null>(null);
   const [dayInfo, setDayInfo] = useState<DayCalendarInfo | null>(null);
@@ -33,8 +35,7 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
   const [notes, setNotes] = useState<StickyNote[]>([]);
   const [countdowns, setCountdowns] = useState<CountdownItem[]>([]);
 
-  // Pomodoro state
-  const [pomoSec, setPomoSec] = useState(25 * 60);
+  const [pomoSec, setPomoSec] = useState(POMO_TOTAL);
   const [pomoRunning, setPomoRunning] = useState(false);
 
   const loadAll = async () => {
@@ -93,28 +94,36 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
   // 1. Calendar Day Widget
   if (widgetType === 'calendar-day') {
     const now = new Date();
-    const weekdays = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+    const weekdays = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
     return (
       <WidgetShell title="Lịch Ngày — ICTC" widgetConfig={config}>
         <div className="flex h-full flex-col items-center justify-center text-center">
-          <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+          <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
             {weekdays[now.getDay()]} • Tháng {now.getMonth() + 1}/{now.getFullYear()}
-          </div>
-          <div className="my-1 font-heading text-5xl font-bold text-[var(--color-foreground)]">
+          </span>
+          <div className="my-1.5 font-heading text-6xl font-bold leading-none tabular-nums text-[var(--color-foreground)]">
             {now.getDate()}
           </div>
           {dayInfo && (
             <>
-              <div className="text-xs font-semibold text-[var(--color-accent)]">
-                Âm lịch {dayInfo.lunar.day}/{dayInfo.lunar.month}
-                {dayInfo.lunar.isLeap ? 'N' : ''} • {dayInfo.lunar.canChiYear}
+              <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-accent)]">
+                <span>
+                  Âm {dayInfo.lunar.day}/{dayInfo.lunar.month}
+                  {dayInfo.lunar.isLeap ? 'N' : ''}
+                </span>
+                <span>•</span>
+                <span>{dayInfo.lunar.canChiYear}</span>
               </div>
-              <div className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)]">
-                Ngày {dayInfo.lunar.canChiDay}
-                {dayInfo.isHoangDao ? ' • Hoàng Đạo' : ''}
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--color-muted-foreground)]">
+                <span>Ngày {dayInfo.lunar.canChiDay}</span>
+                {dayInfo.isHoangDao && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" /> Hoàng Đạo
+                  </span>
+                )}
               </div>
               {dayInfo.holidays.length > 0 && (
-                <div className="mt-2 rounded bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-800">
+                <div className="mt-2 rounded-lg bg-orange-500/15 px-2.5 py-1 text-[11px] font-semibold text-orange-800 dark:text-orange-300">
                   {dayInfo.holidays[0]}
                 </div>
               )}
@@ -135,9 +144,11 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
         title={`Tháng ${now.getMonth() + 1}/${now.getFullYear()} — ICTC`}
         widgetConfig={config}
       >
-        <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-[var(--color-muted-foreground)] mb-1">
-          {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => (
-            <div key={d}>{d}</div>
+        <div className="grid grid-cols-7 text-center text-[10px] font-bold uppercase text-[var(--color-muted-foreground)] mb-1.5">
+          {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d, i) => (
+            <div key={d} className={i >= 5 ? 'text-[var(--color-accent)]' : ''}>
+              {d}
+            </div>
           ))}
         </div>
         <div className="grid grid-cols-7 gap-1 text-center">
@@ -150,24 +161,28 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
             return (
               <div
                 key={d.solarDate}
-                className={`rounded py-1 ${
+                className={`rounded-lg py-1.5 transition-colors ${
                   isToday
-                    ? 'bg-[var(--color-primary)] text-white'
-                    : 'bg-[var(--color-background)]'
+                    ? 'bg-[var(--color-primary)] text-white shadow-[var(--shadow-xs)]'
+                    : 'bg-[var(--color-background)]/80'
                 }`}
               >
-                <div className="text-xs font-bold leading-none">
+                <div className="text-xs font-bold leading-none tabular-nums">
                   {Number(d.solarDate.slice(8, 10))}
                 </div>
                 <div
-                  className={`mt-0.5 text-[9px] leading-none ${
+                  className={`mt-0.5 text-[9px] leading-none tabular-nums ${
                     isToday ? 'text-white/85' : 'text-[var(--color-muted-foreground)]'
                   }`}
                 >
                   {d.lunar.day === 1 ? `1/${d.lunar.month}` : d.lunar.day}
                 </div>
                 {hasEvent && (
-                  <div className="mx-auto mt-0.5 h-1 w-1 rounded-full bg-[var(--color-accent)]" />
+                  <div
+                    className={`mx-auto mt-0.5 h-1 w-1 rounded-full ${
+                      isToday ? 'bg-amber-300' : 'bg-[var(--color-accent)]'
+                    }`}
+                  />
                 )}
               </div>
             );
@@ -183,20 +198,20 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
     const activeTasks = tasks.filter((t) => t.status !== 'done').slice(0, 6);
     return (
       <WidgetShell title="Lịch & Việc hôm nay" widgetConfig={config} accentColor="var(--color-accent)">
-        <div className="space-y-2.5 text-xs">
+        <div className="space-y-3 text-xs">
           {todayEvents.length > 0 && (
             <div>
-              <div className="mb-1 text-[10px] font-bold uppercase text-[var(--color-primary)]">
+              <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
                 Lịch hôm nay ({todayEvents.length})
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {todayEvents.map((ev) => (
                   <div
                     key={ev.id}
-                    className="rounded border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5"
+                    className="rounded-xl border border-[var(--color-border)] border-l-3 border-l-[var(--color-primary)] bg-[var(--color-background)] px-2.5 py-2"
                   >
                     <div className="font-semibold truncate">{ev.title}</div>
-                    <div className="text-[10px] text-[var(--color-muted-foreground)]">
+                    <div className="mt-0.5 text-[10px] text-[var(--color-muted-foreground)]">
                       {ev.startAt.slice(11, 16)} {ev.location ? `• ${ev.location}` : ''}
                     </div>
                   </div>
@@ -206,12 +221,14 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
           )}
 
           <div>
-            <div className="mb-1 text-[10px] font-bold uppercase text-[var(--color-accent)]">
+            <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-accent)]">
               Việc cần làm ({activeTasks.length})
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {activeTasks.length === 0 && (
-                <p className="text-[var(--color-muted-foreground)]">Đã hoàn thành tất cả!</p>
+                <p className="rounded-xl border border-dashed border-[var(--color-border)] py-4 text-center text-[var(--color-muted-foreground)]">
+                  Đã hoàn thành tất cả!
+                </p>
               )}
               {activeTasks.map((tk) => (
                 <button
@@ -226,14 +243,14 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
                     });
                     await loadAll();
                   }}
-                  className="flex w-full items-center gap-2 rounded border border-[var(--color-border)] px-2 py-1.5 text-left hover:bg-[var(--color-surface-muted)]"
+                  className="flex w-full items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-left hover:bg-[var(--color-surface-muted)] transition-colors"
                 >
                   {tk.status === 'done' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                   ) : (
-                    <Circle className="h-3.5 w-3.5 text-[var(--color-primary)] shrink-0" />
+                    <Circle className="h-4 w-4 text-[var(--color-primary)] shrink-0" />
                   )}
-                  <span className="truncate flex-1">{tk.title}</span>
+                  <span className="truncate flex-1 font-medium">{tk.title}</span>
                 </button>
               ))}
             </div>
@@ -247,7 +264,11 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
   if (widgetType === 'sticky-note') {
     const activeNote = notes[0];
     return (
-      <WidgetShell title={activeNote?.title || 'Ghi chú nổi'} widgetConfig={config} accentColor="#D97706">
+      <WidgetShell
+        title={activeNote?.title || 'Ghi chú nổi'}
+        widgetConfig={config}
+        accentColor="#D97706"
+      >
         {activeNote ? (
           <textarea
             value={activeNote.content}
@@ -260,7 +281,7 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
               setNotes([updated, ...notes.slice(1)]);
               api.upsertNote(updated).catch(() => {});
             }}
-            className="h-full w-full resize-none bg-transparent text-xs leading-relaxed focus:outline-none"
+            className="h-full w-full resize-none rounded-xl bg-amber-50/70 dark:bg-amber-950/20 p-2.5 text-xs leading-relaxed focus:outline-none"
           />
         ) : (
           <p className="text-xs text-[var(--color-muted-foreground)]">
@@ -271,33 +292,63 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
     );
   }
 
-  // 5. Pomodoro Widget
+  // 5. Pomodoro Widget with SVG Progress Ring
   if (widgetType === 'pomodoro') {
     const mm = String(Math.floor(pomoSec / 60)).padStart(2, '0');
     const ss = String(pomoSec % 60).padStart(2, '0');
+    const progress = pomoSec / POMO_TOTAL;
+    const radius = 44;
+    const circumference = 2 * Math.PI * radius;
+    const dashOffset = circumference * (1 - progress);
+
     return (
       <WidgetShell title="Pomodoro Tập trung" widgetConfig={config} accentColor="var(--color-accent)">
         <div className="flex h-full flex-col items-center justify-center gap-3">
-          <div className="font-heading text-4xl font-bold tabular-nums tracking-tight">
-            {mm}:{ss}
+          <div className="relative flex items-center justify-center">
+            <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+              <circle
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke="var(--color-border)"
+                strokeWidth="6"
+              />
+              <circle
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke="var(--color-accent)"
+                strokeWidth="6"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                className="transition-all duration-300"
+              />
+            </svg>
+            <div className="absolute font-heading text-2xl font-bold tabular-nums">
+              {mm}:{ss}
+            </div>
           </div>
+
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPomoRunning((r) => !r)}
-              className="inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-xs)] hover:bg-[var(--color-primary-hover)]"
             >
               {pomoRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              <span>{pomoRunning ? 'Tạm dừng' : 'Bắt đầu'}</span>
+              <span>{pomoRunning ? 'Tạm dừng' : 'Tập trung'}</span>
             </button>
             <button
               type="button"
               onClick={() => {
                 setPomoRunning(false);
-                setPomoSec(25 * 60);
+                setPomoSec(POMO_TOTAL);
               }}
               aria-label="Đặt lại 25 phút"
-              className="rounded-md border border-[var(--color-border)] p-1.5 hover:bg-[var(--color-surface-muted)]"
+              className="rounded-xl border border-[var(--color-border)] p-1.5 hover:bg-[var(--color-surface-muted)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -307,7 +358,7 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
     );
   }
 
-  // 6. Countdown Widget (pick nearest upcoming, else latest)
+  // 6. Countdown Widget
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const parseLocalTarget = (ymdStr: string) => {
@@ -329,12 +380,12 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
           <div className="text-xs font-semibold text-[var(--color-muted-foreground)] truncate max-w-full">
             {nextCd.title}
           </div>
-          <div className="my-1 font-heading text-4xl font-bold text-[var(--color-primary)]">
+          <div className="my-2 font-heading text-4xl font-bold tabular-nums text-[var(--color-primary)]">
             {daysLeft !== null && daysLeft >= 0 ? `${daysLeft} ngày` : 'Đã tới hạn'}
           </div>
-          <div className="text-[11px] text-[var(--color-muted-foreground)]">
+          <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
             Mục tiêu: {nextCd.targetDate}
-          </div>
+          </span>
         </div>
       ) : (
         <div className="flex h-full items-center justify-center text-xs text-[var(--color-muted-foreground)]">

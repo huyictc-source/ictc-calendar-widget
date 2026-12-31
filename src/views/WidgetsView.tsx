@@ -127,7 +127,9 @@ export function WidgetsView({ license }: WidgetsViewProps) {
           return (
             <div
               key={w.widgetId}
-              className="flex flex-col justify-between rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+              className={`card-bento flex flex-col justify-between p-4 transition-all duration-150 ${
+                w.visible ? 'ring-1 ring-[var(--color-primary)]/40' : ''
+              }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -191,7 +193,7 @@ export function WidgetsView({ license }: WidgetsViewProps) {
 
       {/* Sticky Notes & Countdowns Quick Manager */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+        <div className="card-bento p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-heading text-sm font-bold">Ghi chú Sticky Notes</h2>
             <button
@@ -244,7 +246,7 @@ export function WidgetsView({ license }: WidgetsViewProps) {
           </div>
         </div>
 
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+        <div className="card-bento p-5">
           <h2 className="font-heading text-sm font-bold mb-3">Mốc Đếm ngược (Countdown)</h2>
           <div className="flex gap-2 mb-3">
             <input

@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
+import { listen } from '@tauri-apps/api/event';
 import { AppShell, type HubTab } from './components/AppShell';
-import { api } from './lib/tauri';
+import { ToastStack, type ToastMessage } from './components/Toast';
+import { api, isTauri } from './lib/tauri';
 import type { ParsedQuickItem } from './lib/nlpVietnamese';
 import type {
   AppSettings,
   CalendarEvent,
   LicenseStatusResponse,
   TaskItem,
+  UpdateCheckResult,
 } from './types/models';
 import { CalendarView } from './views/CalendarView';
 import { TasksView } from './views/TasksView';
@@ -34,6 +38,8 @@ export default function App() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [license, setLicense] = useState<LicenseStatusResponse | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
   const [settings, setSettings] = useState<AppSettings>({
     theme: 'light',
     autostart: false,
@@ -43,6 +49,14 @@ export default function App() {
     updaterEndpoint: '',
     customOrgLogo: '',
   });
+
+  const notify = useCallback((kind: 'success' | 'error', text: string) => {
+    const id = crypto.randomUUID();
+    setToasts((prev) => [...prev.slice(-3), { id, kind, text }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHashRoute());
@@ -65,14 +79,23 @@ export default function App() {
 
   useEffect(() => {
     refreshAll().catch(() => {});
-    let unlisten: (() => void) | null = null;
+    let unlistenData: (() => void) | null = null;
+    let unlistenUpdate: (() => void) | null = null;
     api.onDataChanged(() => {
       refreshAll().catch(() => {});
     }).then((fn) => {
-      unlisten = fn;
+      unlistenData = fn;
     });
+    if (isTauri()) {
+      listen<UpdateCheckResult>('update-available', (ev) => {
+        setAvailableUpdate(ev.payload);
+      }).then((fn) => {
+        unlistenUpdate = fn;
+      });
+    }
     return () => {
-      if (unlisten) unlisten();
+      if (unlistenData) unlistenData();
+      if (unlistenUpdate) unlistenUpdate();
     };
   }, [refreshAll]);
 
@@ -103,49 +126,55 @@ export default function App() {
 
   const handleQuickAdd = async (parsed: ParsedQuickItem) => {
     const nowIso = new Date().toISOString();
-    if (parsed.kind === 'task') {
-      await api.upsertTask({
-        id: crypto.randomUUID(),
-        title: parsed.title,
-        description: '',
-        status: 'todo',
-        priority: parsed.priority,
-        dueAt: `${parsed.date}T${parsed.time}:00`,
-        remindAt: `${parsed.date}T${parsed.time}:00`,
-        snoozedUntil: null,
-        tags: [],
-        source: 'local',
-        externalId: null,
-        completedAt: null,
-        updatedAt: nowIso,
-        deletedAt: null,
-        checklists: [],
-      });
-      setActiveTab('tasks');
-    } else {
-      await api.upsertEvent({
-        id: crypto.randomUUID(),
-        title: parsed.title,
-        description: '',
-        startAt: `${parsed.date}T${parsed.time}:00`,
-        endAt: null,
-        allDay: false,
-        calendarType: parsed.calendarType,
-        lunarDay: parsed.lunarDay ?? null,
-        lunarMonth: parsed.lunarMonth ?? null,
-        lunarLeap: false,
-        recurrence: parsed.calendarType === 'lunar' ? 'yearly' : 'none',
-        remindBeforeMin: settings.defaultRemindMin,
-        category: 'work',
-        location: '',
-        source: 'local',
-        externalId: null,
-        updatedAt: nowIso,
-        deletedAt: null,
-      });
-      setActiveTab('calendar');
+    try {
+      if (parsed.kind === 'task') {
+        await api.upsertTask({
+          id: crypto.randomUUID(),
+          title: parsed.title,
+          description: '',
+          status: 'todo',
+          priority: parsed.priority,
+          dueAt: `${parsed.date}T${parsed.time}:00`,
+          remindAt: `${parsed.date}T${parsed.time}:00`,
+          snoozedUntil: null,
+          tags: [],
+          source: 'local',
+          externalId: null,
+          completedAt: null,
+          updatedAt: nowIso,
+          deletedAt: null,
+          checklists: [],
+        });
+        setActiveTab('tasks');
+        notify('success', `Đã thêm đầu việc "${parsed.title}".`);
+      } else {
+        await api.upsertEvent({
+          id: crypto.randomUUID(),
+          title: parsed.title,
+          description: '',
+          startAt: `${parsed.date}T${parsed.time}:00`,
+          endAt: null,
+          allDay: false,
+          calendarType: parsed.calendarType,
+          lunarDay: parsed.lunarDay ?? null,
+          lunarMonth: parsed.lunarMonth ?? null,
+          lunarLeap: false,
+          recurrence: parsed.calendarType === 'lunar' ? 'yearly' : 'none',
+          remindBeforeMin: settings.defaultRemindMin,
+          category: 'work',
+          location: '',
+          source: 'local',
+          externalId: null,
+          updatedAt: nowIso,
+          deletedAt: null,
+        });
+        setActiveTab('calendar');
+        notify('success', `Đã thêm sự kiện "${parsed.title}".`);
+      }
+      await refreshAll();
+    } catch (err) {
+      notify('error', String(err));
     }
-    await refreshAll();
   };
 
   const handleSaveSettings = async (next: AppSettings) => {
@@ -156,40 +185,69 @@ export default function App() {
   const pendingTaskCount = tasks.filter((t) => t.status !== 'done').length;
 
   return (
-    <AppShell
-      activeTab={activeTab}
-      onSelectTab={setActiveTab}
-      theme={resolvedTheme}
-      onToggleTheme={() =>
-        handleSaveSettings({
-          ...settings,
-          theme: resolvedTheme === 'dark' ? 'light' : 'dark',
-        })
-      }
-      license={license}
-      customOrgLogo={settings.customOrgLogo}
-      onQuickAdd={handleQuickAdd}
-      pendingTaskCount={pendingTaskCount}
-    >
-      {activeTab === 'calendar' && (
-        <CalendarView events={events} tasks={tasks} onRefresh={refreshAll} />
-      )}
-      {activeTab === 'tasks' && (
-        <TasksView tasks={tasks} onRefresh={refreshAll} />
-      )}
-      {activeTab === 'sync' && (
-        <SyncView license={license} onRefreshData={refreshAll} />
-      )}
-      {activeTab === 'widgets' && <WidgetsView license={license} />}
-      {activeTab === 'settings' && (
-        <SettingsView
-          settings={settings}
-          license={license}
-          onSettingsChanged={handleSaveSettings}
-          onLicenseChanged={refreshAll}
-          onDataRestored={refreshAll}
-        />
-      )}
-    </AppShell>
+    <>
+      <AppShell
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        theme={resolvedTheme}
+        onToggleTheme={() =>
+          handleSaveSettings({
+            ...settings,
+            theme: resolvedTheme === 'dark' ? 'light' : 'dark',
+          })
+        }
+        license={license}
+        customOrgLogo={settings.customOrgLogo}
+        onQuickAdd={handleQuickAdd}
+        pendingTaskCount={pendingTaskCount}
+      >
+        {availableUpdate?.available && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-xs text-teal-950">
+            <div className="flex items-center gap-2 font-medium">
+              <Download className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              <span>
+                Đã có bản cập nhật mới <strong>v{availableUpdate.latestVersion}</strong>!
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => api.installUpdate()}
+              className="rounded-lg bg-[var(--color-accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--color-accent-hover)]"
+            >
+              Cập nhật ngay
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'calendar' && (
+          <CalendarView
+            events={events}
+            tasks={tasks}
+            onRefresh={refreshAll}
+            onNotify={notify}
+          />
+        )}
+        {activeTab === 'tasks' && (
+          <TasksView tasks={tasks} onRefresh={refreshAll} onNotify={notify} />
+        )}
+        {activeTab === 'sync' && (
+          <SyncView license={license} onRefreshData={refreshAll} />
+        )}
+        {activeTab === 'widgets' && <WidgetsView license={license} />}
+        {activeTab === 'settings' && (
+          <SettingsView
+            settings={settings}
+            license={license}
+            onSettingsChanged={handleSaveSettings}
+            onLicenseChanged={refreshAll}
+            onDataRestored={refreshAll}
+          />
+        )}
+      </AppShell>
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+    </>
   );
 }

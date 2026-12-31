@@ -1,19 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Bell,
   CheckCircle2,
   Circle,
   Clock,
+  Flame,
+  ListChecks,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
 import { api } from '../lib/tauri';
 import type { TaskChecklistItem, TaskItem } from '../types/models';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface TasksViewProps {
   tasks: TaskItem[];
   onRefresh: () => Promise<void>;
+  onNotify?: (kind: 'success' | 'error', text: string) => void;
 }
 
 type FilterKey = 'all' | 'today' | 'overdue' | 'ictc' | 'done';
@@ -26,12 +31,12 @@ function getLocalNowParts() {
   return { ymd, nowIso: `${ymd}T${hm}` };
 }
 
-export function TasksView({ tasks, onRefresh }: TasksViewProps) {
+export function TasksView({ tasks, onRefresh, onNotify }: TasksViewProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [newChecklistText, setNewChecklistText] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Keep selectedTask in sync when tasks refresh (e.g. completed from AlarmPopupWindow)
   useEffect(() => {
     if (!selectedTask) return;
     const latest = tasks.find((t) => t.id === selectedTask.id);
@@ -47,7 +52,8 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
     const overdue = active.filter((t) => t.dueAt && t.dueAt.slice(0, 16) < nowIso);
     const today = active.filter((t) => t.dueAt?.startsWith(todayPrefix));
     const done = tasks.filter((t) => t.status === 'done');
-    return { active: active.length, overdue: overdue.length, today: today.length, done: done.length };
+    const pct = tasks.length > 0 ? Math.round((done.length / tasks.length) * 100) : 0;
+    return { active: active.length, overdue: overdue.length, today: today.length, done: done.length, pct };
   }, [tasks, nowIso, todayPrefix]);
 
   const filtered = useMemo(() => {
@@ -61,29 +67,33 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
   }, [tasks, filter, nowIso, todayPrefix]);
 
   const toggleStatus = async (task: TaskItem) => {
-    const nextStatus: TaskItem['status'] = task.status === 'done' ? 'todo' : 'done';
-    const updated: TaskItem = {
-      ...task,
-      status: nextStatus,
-      completedAt: nextStatus === 'done' ? new Date().toISOString() : null,
-      updatedAt: new Date().toISOString(),
-    };
-    await api.upsertTask(updated);
-    if (selectedTask?.id === task.id) setSelectedTask(updated);
-    await onRefresh();
+    try {
+      const nextStatus: TaskItem['status'] = task.status === 'done' ? 'todo' : 'done';
+      const updated: TaskItem = {
+        ...task,
+        status: nextStatus,
+        completedAt: nextStatus === 'done' ? new Date().toISOString() : null,
+        updatedAt: new Date().toISOString(),
+      };
+      await api.upsertTask(updated);
+      if (selectedTask?.id === task.id) setSelectedTask(updated);
+      await onRefresh();
+      onNotify?.('success', nextStatus === 'done' ? `Đã hoàn thành "${task.title}"` : 'Đã mở lại đầu việc.');
+    } catch (err) {
+      onNotify?.('error', String(err));
+    }
   };
 
   const createEmptyTask = () => {
     const now = new Date();
     const { ymd } = getLocalNowParts();
-    const due = `${ymd}T17:00:00`;
     setSelectedTask({
       id: crypto.randomUUID(),
       title: '',
       description: '',
       status: 'todo',
       priority: 'p2',
-      dueAt: due,
+      dueAt: `${ymd}T17:00:00`,
       remindAt: `${ymd}T16:30:00`,
       snoozedUntil: null,
       tags: [],
@@ -99,12 +109,17 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
   const saveSelected = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTask || !selectedTask.title.trim()) return;
-    await api.upsertTask({
-      ...selectedTask,
-      title: selectedTask.title.trim(),
-      updatedAt: new Date().toISOString(),
-    });
-    await onRefresh();
+    try {
+      await api.upsertTask({
+        ...selectedTask,
+        title: selectedTask.title.trim(),
+        updatedAt: new Date().toISOString(),
+      });
+      await onRefresh();
+      onNotify?.('success', `Đã lưu đầu việc "${selectedTask.title.trim()}".`);
+    } catch (err) {
+      onNotify?.('error', String(err));
+    }
   };
 
   const addChecklist = () => {
@@ -120,39 +135,72 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
     setNewChecklistText('');
   };
 
-  const priorityStyle = (p: string) => {
-    if (p === 'p1') return 'bg-red-100 text-red-800 border-red-200';
-    if (p === 'p2') return 'bg-amber-100 text-amber-800 border-amber-200';
-    return 'bg-slate-100 text-slate-700 border-slate-200';
+  const priorityStripe = (p: string) => {
+    if (p === 'p1') return 'border-l-red-500';
+    if (p === 'p2') return 'border-l-amber-500';
+    return 'border-l-teal-500';
+  };
+
+  const priorityBadge = (p: string) => {
+    if (p === 'p1') return 'bg-red-500/15 text-red-700 dark:text-red-300';
+    if (p === 'p2') return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+    return 'bg-[var(--color-surface-muted)] text-[var(--color-muted-foreground)]';
   };
 
   return (
-    <div className="flex h-full gap-5">
+    <div className="flex h-full gap-5 animate-fade-in">
       <div className="flex flex-1 flex-col gap-4 min-w-0">
-        {/* KPI Strip */}
-        <div className="grid grid-cols-4 gap-3">
+        {/* Bento KPI Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {[
-            { label: 'Đang thực hiện', value: stats.active, accent: 'text-[var(--color-primary)]' },
-            { label: 'Hạn hôm nay', value: stats.today, accent: 'text-[var(--color-accent)]' },
-            { label: 'Quá hạn', value: stats.overdue, accent: 'text-[var(--color-destructive)]' },
-            { label: 'Đã hoàn thành', value: stats.done, accent: 'text-emerald-600' },
-          ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5"
-            >
-              <div className="text-xs text-[var(--color-muted-foreground)]">{kpi.label}</div>
-              <div className={`mt-1 font-heading text-2xl font-bold ${kpi.accent}`}>
-                {kpi.value}
+            {
+              label: 'Đang thực hiện',
+              value: stats.active,
+              icon: ListChecks,
+              color: 'text-[var(--color-primary)] bg-[var(--color-primary-soft)]',
+            },
+            {
+              label: 'Hạn hôm nay',
+              value: stats.today,
+              icon: Flame,
+              color: 'text-[var(--color-accent)] bg-[var(--color-accent-soft)]',
+            },
+            {
+              label: 'Quá hạn',
+              value: stats.overdue,
+              icon: AlertCircle,
+              color: 'text-red-600 bg-red-500/12',
+            },
+            {
+              label: `Hoàn thành (${stats.pct}%)`,
+              value: stats.done,
+              icon: CheckCircle2,
+              color: 'text-emerald-600 bg-emerald-500/12',
+            },
+          ].map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <div key={kpi.label} className="card-bento p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-medium text-[var(--color-muted-foreground)]">
+                    {kpi.label}
+                  </div>
+                  <div className="mt-1 font-heading text-2xl font-bold tabular-nums">
+                    {kpi.value}
+                  </div>
+                </div>
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${kpi.color}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Filter Bar + Table */}
-        <div className="flex flex-1 flex-col rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 overflow-hidden">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+        {/* Filter Bar & Task List */}
+        <div className="card-bento flex flex-1 flex-col p-4 overflow-hidden">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-1">
               {(
                 [
                   ['all', 'Cần làm'],
@@ -166,10 +214,10 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                   key={k}
                   type="button"
                   onClick={() => setFilter(k)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                     filter === k
-                      ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]'
-                      : 'border border-[var(--color-border)] text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)]'
+                      ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
+                      : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
                   }`}
                 >
                   {label}
@@ -179,111 +227,127 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
             <button
               type="button"
               onClick={createEmptyTask}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--color-on-accent)] shadow-[var(--shadow-xs)] hover:bg-[var(--color-accent-hover)] transition-colors"
             >
-              <Plus className="h-3.5 w-3.5" /> Thêm đầu việc
+              <Plus className="h-4 w-4" aria-hidden="true" /> Thêm đầu việc
             </button>
           </div>
 
-          <div className="flex-1 overflow-auto divide-y divide-[var(--color-border)]">
+          <div className="flex-1 overflow-auto space-y-2 pr-1">
             {filtered.length === 0 && (
-              <div className="py-12 text-center text-sm text-[var(--color-muted-foreground)]">
-                Không có đầu việc nào trong bộ lọc này.
+              <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--color-border)] text-center">
+                <CheckCircle2 className="h-8 w-8 text-[var(--color-primary)]/40 mb-2" aria-hidden="true" />
+                <div className="text-sm font-medium text-[var(--color-muted-foreground)]">
+                  Không có đầu việc nào trong mục này.
+                </div>
               </div>
             )}
-            {filtered.map((task) => (
-              <div
-                key={task.id}
-                onClick={() => setSelectedTask(task)}
-                className={`flex items-center justify-between gap-3 px-2 py-3 hover:bg-[var(--color-surface-muted)] cursor-pointer transition-colors ${
-                  selectedTask?.id === task.id ? 'bg-[var(--color-background)]' : ''
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <button
-                    type="button"
-                    aria-label="Đánh dấu hoàn thành"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleStatus(task);
-                    }}
-                    className="shrink-0 text-[var(--color-primary)]"
-                  >
-                    {task.status === 'done' ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                    ) : (
-                      <Circle className="h-5 w-5" />
-                    )}
-                  </button>
-                  <div className="min-w-0">
-                    <div
-                      className={`truncate text-sm font-medium ${
-                        task.status === 'done'
-                          ? 'line-through text-[var(--color-muted-foreground)]'
-                          : ''
-                      }`}
+            {filtered.map((task) => {
+              const isOverdue =
+                task.status !== 'done' && Boolean(task.dueAt && task.dueAt.slice(0, 16) < nowIso);
+              return (
+                <div
+                  key={task.id}
+                  onClick={() => setSelectedTask(task)}
+                  className={`flex items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] border-l-4 ${priorityStripe(
+                    task.priority,
+                  )} px-3.5 py-3 cursor-pointer transition-all duration-150 ${
+                    selectedTask?.id === task.id
+                      ? 'bg-[var(--color-primary-soft)] border-[var(--color-primary)]'
+                      : 'bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)]/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      aria-label="Đánh dấu hoàn thành"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleStatus(task);
+                      }}
+                      className="shrink-0 text-[var(--color-primary)] hover:scale-105 transition-transform"
                     >
-                      {task.title}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
-                      {task.dueAt && (
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3 w-3" /> {task.dueAt.replace('T', ' ').slice(0, 16)}
-                        </span>
+                      {task.status === 'done' ? (
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                      ) : (
+                        <Circle className="h-5 w-5" />
                       )}
-                      {task.remindAt && (
-                        <span className="inline-flex items-center gap-1 text-[var(--color-accent)]">
-                          <Bell className="h-3 w-3" /> Có nhắc
-                        </span>
-                      )}
-                      {task.checklists.length > 0 && (
-                        <span>
-                          {task.checklists.filter((c) => c.isDone).length}/{task.checklists.length}{' '}
-                          mục con
-                        </span>
-                      )}
+                    </button>
+                    <div className="min-w-0">
+                      <div
+                        className={`truncate text-sm font-semibold ${
+                          task.status === 'done'
+                            ? 'line-through text-[var(--color-muted-foreground)]'
+                            : ''
+                        }`}
+                      >
+                        {task.title}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-[var(--color-muted-foreground)]">
+                        {task.dueAt && (
+                          <span
+                            className={`inline-flex items-center gap-1 ${
+                              isOverdue ? 'font-semibold text-red-600' : ''
+                            }`}
+                          >
+                            <Clock className="h-3 w-3" aria-hidden="true" />{' '}
+                            {task.dueAt.replace('T', ' ').slice(0, 16)}
+                          </span>
+                        )}
+                        {task.remindAt && (
+                          <span className="inline-flex items-center gap-1 text-[var(--color-accent)] font-medium">
+                            <Bell className="h-3 w-3" aria-hidden="true" /> Có báo thức
+                          </span>
+                        )}
+                        {task.checklists.length > 0 && (
+                          <span className="rounded-md bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium">
+                            {task.checklists.filter((c) => c.isDone).length}/{task.checklists.length}{' '}
+                            bước
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {task.source !== 'local' && (
-                    <span className="rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
-                      ICTC
+                  <div className="flex items-center gap-2 shrink-0">
+                    {task.source !== 'local' && (
+                      <span className="rounded-md bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        ICTC
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${priorityBadge(
+                        task.priority,
+                      )}`}
+                    >
+                      {task.priority}
                     </span>
-                  )}
-                  <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${priorityStyle(
-                      task.priority,
-                    )}`}
-                  >
-                    {task.priority}
-                  </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
 
       {/* Right Detail Drawer */}
       {selectedTask && (
-        <aside className="flex w-96 shrink-0 flex-col rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 overflow-auto">
+        <aside className="card-bento animate-fade-in flex w-96 shrink-0 flex-col p-5 overflow-auto">
           <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
             <h2 className="font-heading text-sm font-bold">Chi tiết đầu việc</h2>
             <button
               type="button"
               onClick={() => setSelectedTask(null)}
               aria-label="Đóng chi tiết"
-              className="rounded p-1 hover:bg-[var(--color-surface-muted)]"
+              className="rounded-lg p-1.5 hover:bg-[var(--color-surface-muted)]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <form onSubmit={saveSelected} className="mt-3 flex-1 space-y-3 text-sm">
+          <form onSubmit={saveSelected} className="mt-4 flex-1 space-y-3.5 text-sm">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label className="mb-1 block text-xs font-semibold text-[var(--color-muted-foreground)]">
                 Tên đầu việc
               </label>
               <input
@@ -291,13 +355,13 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                 value={selectedTask.title}
                 onChange={(e) => setSelectedTask({ ...selectedTask, title: e.target.value })}
                 placeholder="Nhập tên công việc..."
-                className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-muted-foreground)]">
                   Trạng thái
                 </label>
                 <select
@@ -308,7 +372,7 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                       status: e.target.value as TaskItem['status'],
                     })
                   }
-                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
                 >
                   <option value="todo">Cần làm</option>
                   <option value="in_progress">Đang làm</option>
@@ -316,7 +380,7 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-muted-foreground)]">
                   Độ ưu tiên
                 </label>
                 <select
@@ -327,7 +391,7 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                       priority: e.target.value as TaskItem['priority'],
                     })
                   }
-                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
                 >
                   <option value="p1">P1 — Khẩn cấp</option>
                   <option value="p2">P2 — Cao</option>
@@ -339,7 +403,7 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-muted-foreground)]">
                   Hạn chót
                 </label>
                 <input
@@ -351,11 +415,11 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                       dueAt: e.target.value ? `${e.target.value}:00` : null,
                     })
                   }
-                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 text-xs"
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-muted-foreground)]">
                   Giờ báo thức nhắc
                 </label>
                 <input
@@ -368,32 +432,34 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                       snoozedUntil: null,
                     })
                   }
-                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 text-xs"
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
-                Mô tả
+              <label className="mb-1 block text-xs font-semibold text-[var(--color-muted-foreground)]">
+                Mô tả chi tiết
               </label>
               <textarea
                 rows={2}
                 value={selectedTask.description}
                 onChange={(e) => setSelectedTask({ ...selectedTask, description: e.target.value })}
-                className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-xs"
               />
             </div>
 
-            {/* Sub-checklists */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--color-muted-foreground)]">
                 Checklist con
               </label>
               <div className="space-y-1.5">
                 {selectedTask.checklists.map((cl) => (
-                  <div key={cl.id} className="flex items-center justify-between gap-2 text-xs">
-                    <label className="flex items-center gap-2">
+                  <div
+                    key={cl.id}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-[var(--color-background)] px-2.5 py-1.5 text-xs border border-[var(--color-border)]"
+                  >
+                    <label className="flex items-center gap-2 min-w-0">
                       <input
                         type="checkbox"
                         checked={cl.isDone}
@@ -406,12 +472,17 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                           });
                         }}
                       />
-                      <span className={cl.isDone ? 'line-through text-[var(--color-muted-foreground)]' : ''}>
+                      <span
+                        className={`truncate ${
+                          cl.isDone ? 'line-through text-[var(--color-muted-foreground)]' : ''
+                        }`}
+                      >
                         {cl.content}
                       </span>
                     </label>
                     <button
                       type="button"
+                      aria-label="Xóa mục checklist"
                       onClick={() =>
                         setSelectedTask({
                           ...selectedTask,
@@ -437,12 +508,12 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
                     }
                   }}
                   placeholder="Thêm bước cần làm..."
-                  className="flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-1.5 text-xs"
+                  className="flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-1.5 text-xs"
                 />
                 <button
                   type="button"
                   onClick={addChecklist}
-                  className="rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--color-surface-muted)]"
+                  className="rounded-xl border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--color-surface-muted)]"
                 >
                   Thêm
                 </button>
@@ -452,18 +523,14 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
             <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border)]">
               <button
                 type="button"
-                onClick={async () => {
-                  await api.deleteTask(selectedTask.id);
-                  setSelectedTask(null);
-                  await onRefresh();
-                }}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--color-destructive)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-destructive)]"
+                onClick={() => setConfirmDeleteId(selectedTask.id)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--color-destructive)]/50 px-3 py-2 text-xs font-semibold text-[var(--color-destructive)] hover:bg-red-500/10"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Xóa
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Xóa
               </button>
               <button
                 type="submit"
-                className="rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]"
+                className="rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] shadow-[var(--shadow-xs)]"
               >
                 Lưu thay đổi
               </button>
@@ -471,6 +538,21 @@ export function TasksView({ tasks, onRefresh }: TasksViewProps) {
           </form>
         </aside>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        title="Xóa đầu việc này?"
+        description="Đầu việc và toàn bộ checklist con sẽ bị gỡ khỏi danh sách làm việc."
+        onCancel={() => setConfirmDeleteId(null)}
+        onConfirm={async () => {
+          if (!confirmDeleteId) return;
+          await api.deleteTask(confirmDeleteId);
+          setConfirmDeleteId(null);
+          setSelectedTask(null);
+          await onRefresh();
+          onNotify?.('success', 'Đã xóa đầu việc.');
+        }}
+      />
     </div>
   );
 }

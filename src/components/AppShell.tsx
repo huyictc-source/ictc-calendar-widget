@@ -27,12 +27,17 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: { id: HubTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'calendar', label: 'Lịch Vạn Niên', icon: CalendarDays },
-  { id: 'tasks', label: 'Nhắc Việc', icon: CheckSquare },
-  { id: 'sync', label: 'Kết nối ICTC', icon: CloudCog },
-  { id: 'widgets', label: 'Desktop Widgets', icon: LayoutGrid },
-  { id: 'settings', label: 'Cài đặt & Bản quyền', icon: Settings },
+const NAV_ITEMS: {
+  id: HubTab;
+  label: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'calendar', label: 'Lịch Vạn Niên', desc: 'Dương & Âm lịch VN', icon: CalendarDays },
+  { id: 'tasks', label: 'Nhắc Việc', desc: 'Đầu việc & Checklist', icon: CheckSquare },
+  { id: 'sync', label: 'Kết nối ICTC', desc: 'API & iCal Sync', icon: CloudCog },
+  { id: 'widgets', label: 'Desktop Widgets', desc: '6 tiện ích nổi', icon: LayoutGrid },
+  { id: 'settings', label: 'Cài đặt & Bản quyền', desc: 'License & Update', icon: Settings },
 ];
 
 export function AppShell({
@@ -75,19 +80,23 @@ export function AppShell({
       ? license.state.orgName
       : 'ICTC Calendar Widget';
 
+  const now = new Date();
+  const weekdays = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--color-background)] text-[var(--color-foreground)]">
       {/* Sidebar */}
-      <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)]">
-        <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4 py-4">
+      <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)]">
+        {/* Brand Header */}
+        <div className="flex items-center gap-3 px-4 pt-4 pb-3">
           {customOrgLogo && license?.entitlements.allowOrgBranding ? (
             <img
               src={customOrgLogo}
               alt={orgName}
-              className="h-9 w-9 rounded-lg border border-[var(--color-border)] object-contain bg-white p-0.5"
+              className="h-10 w-10 rounded-xl border border-[var(--color-border)] object-contain bg-white p-1 shadow-[var(--shadow-xs)]"
             />
           ) : (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] font-heading font-bold text-sm">
+            <div className="hero-teal-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white font-heading font-bold text-sm shadow-[var(--shadow-xs)]">
               IC
             </div>
           )}
@@ -95,16 +104,35 @@ export function AppShell({
             <div className="truncate font-heading text-sm font-bold leading-tight">
               {orgName}
             </div>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <span className="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-[var(--color-surface-muted)] text-[var(--color-primary)]">
-                {plan === 'enterprise' ? 'ICTC Enterprise' : plan.toUpperCase()}
+            <div className="mt-1 flex items-center gap-1.5">
+              <span
+                className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  plan === 'enterprise'
+                    ? 'bg-teal-600 text-white'
+                    : plan === 'pro'
+                      ? 'bg-orange-500 text-white'
+                      : 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                }`}
+              >
+                {plan === 'enterprise' ? 'Enterprise' : plan.toUpperCase()}
               </span>
               <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.0.0</span>
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="Điều hướng chính">
+        {/* Today Mini Pill */}
+        <div className="mx-3 mb-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-primary)]">
+            {weekdays[now.getDay()]}
+          </div>
+          <div className="mt-0.5 font-heading text-xs font-bold">
+            Ngày {now.getDate()} tháng {now.getMonth() + 1}, {now.getFullYear()}
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 space-y-1 px-3 py-1" aria-label="Điều hướng chính">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -112,20 +140,37 @@ export function AppShell({
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-all duration-150 ${
                   active
-                    ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]'
+                    ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[var(--shadow-xs)]'
                     : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)]'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                      active ? '' : 'text-[var(--color-muted-foreground)] group-hover:text-[var(--color-primary)]'
+                    }`}
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-semibold leading-tight">
+                      {item.label}
+                    </span>
+                    <span
+                      className={`block truncate text-[10px] mt-0.5 ${
+                        active ? 'opacity-80' : 'text-[var(--color-muted-foreground)]'
+                      }`}
+                    >
+                      {item.desc}
+                    </span>
+                  </span>
                 </span>
                 {item.id === 'tasks' && pendingTaskCount > 0 && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                       active
                         ? 'bg-white/20 text-white'
                         : 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
@@ -139,75 +184,93 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="border-t border-[var(--color-border)] p-3 flex items-center justify-between">
-          <span className="text-xs text-[var(--color-muted-foreground)]">Giao diện</span>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="Chuyển chế độ Sáng / Tối"
-            className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--color-surface-muted)] transition-colors duration-150"
-          >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="h-3.5 w-3.5 text-amber-400" />
-                <span>Sáng</span>
-              </>
-            ) : (
-              <>
-                <Moon className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                <span>Tối</span>
-              </>
-            )}
-          </button>
+        {/* Theme Switcher Footer */}
+        <div className="border-t border-[var(--color-border)] p-3">
+          <div className="flex items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => theme === 'dark' && onToggleTheme()}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 font-medium transition-colors ${
+                theme === 'light'
+                  ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
+                  : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sáng</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => theme === 'light' && onToggleTheme()}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 font-medium transition-colors ${
+                theme === 'dark'
+                  ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-[var(--shadow-xs)]'
+                  : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tối</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Workspace */}
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-        {/* Global Quick-Add NLP Header */}
-        <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3">
+        {/* Global NLP Command Bar */}
+        <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur px-6 py-3">
           <form onSubmit={handleSubmit} className="flex items-center gap-2.5">
             <div className="relative flex-1">
-              <Sparkles className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-primary)]" />
+              <Sparkles
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-primary)]"
+              />
               <input
                 ref={inputRef}
                 type="text"
                 value={quickText}
                 onChange={(e) => setQuickText(e.target.value)}
-                placeholder='Nhập nhanh (Ctrl+K): "Họp giao ban ICTC 9h sáng mai" hoặc "Nộp báo cáo 17h thứ 6 gấp"...'
-                className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] py-2 pl-9 pr-3 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--color-primary)] focus:outline-none"
+                placeholder='Nhập nhanh tiếng Việt: "Họp giao ban ICTC 9h sáng mai" hoặc "Nộp báo cáo 17h thứ 6 gấp"...'
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] py-2.5 pl-10 pr-16 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] transition-colors focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none"
               />
+              <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--color-muted-foreground)]">
+                Ctrl K
+              </kbd>
             </div>
             <button
               type="submit"
-              className="flex items-center gap-1.5 rounded-md bg-[var(--color-accent)] px-3.5 py-2 text-sm font-semibold text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)] transition-colors duration-150"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--color-on-accent)] shadow-[var(--shadow-xs)] hover:bg-[var(--color-accent-hover)] active:opacity-90 transition-colors duration-150"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Thêm nhanh</span>
             </button>
           </form>
+
           {preview && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
-              <span className="rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 font-medium text-[var(--color-primary)]">
+            <div className="animate-fade-in mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--color-background)] px-3 py-1.5 text-xs text-[var(--color-muted-foreground)] border border-[var(--color-border)]">
+              <span className="rounded-md bg-[var(--color-primary-soft)] px-2 py-0.5 font-semibold text-[var(--color-primary)]">
                 {preview.kind === 'task' ? 'Đầu việc' : 'Sự kiện'}
               </span>
-              <span>Tiêu đề: <strong className="text-[var(--color-foreground)]">{preview.title}</strong></span>
+              <span>
+                <strong className="text-[var(--color-foreground)]">{preview.title}</strong>
+              </span>
               <span>•</span>
               <span>
                 {preview.calendarType === 'lunar'
                   ? `Âm lịch ${preview.lunarDay}/${preview.lunarMonth}`
-                  : `Ngày ${preview.date}`} lúc {preview.time}
+                  : `Ngày ${preview.date}`}{' '}
+                lúc <strong>{preview.time}</strong>
               </span>
               {preview.priority === 'p1' && (
-                <span className="rounded bg-red-100 px-1.5 py-0.5 font-semibold text-red-700">
-                  Ưu tiên cao (P1)
+                <span className="rounded-md bg-red-100 px-2 py-0.5 font-bold text-red-700">
+                  Ưu tiên P1
                 </span>
               )}
             </div>
           )}
         </header>
 
-        <main className="flex-1 overflow-auto p-5">{children}</main>
+        <main className="flex-1 overflow-auto p-6">{children}</main>
       </div>
     </div>
   );

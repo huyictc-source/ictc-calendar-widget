@@ -117,7 +117,7 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
       )}
 
       {/* Existing Sources */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <div className="card-bento p-5">
         <h2 className="font-heading text-sm font-bold mb-3">Nguồn đồng bộ đang cấu hình</h2>
         <div className="space-y-2.5">
           {sources.map((src) => (
@@ -180,7 +180,7 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
       {/* Add new source */}
       <form
         onSubmit={handleAddSource}
-        className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-3"
+        className="card-bento p-5 space-y-3.5"
       >
         <h2 className="font-heading text-sm font-bold">Thêm cổng kết nối mới</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
@@ -275,7 +275,7 @@ export function SyncView({ license, onRefreshData }: SyncViewProps) {
       </form>
 
       {/* Sync Logs */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <div className="card-bento p-5">
         <h2 className="font-heading text-sm font-bold mb-3">Nhật ký đồng bộ gần đây</h2>
         {logs.length === 0 ? (
           <p className="text-xs text-[var(--color-muted-foreground)]">
