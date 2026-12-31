@@ -1,4 +1,7 @@
+pub mod crypto;
+pub mod db;
 pub mod lunar;
+pub mod models;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
