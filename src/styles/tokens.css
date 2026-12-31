@@ -1,0 +1,44 @@
+:root {
+  --font-heading: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-body: 'Noto Sans', system-ui, -apple-system, sans-serif;
+
+  --color-primary: #0D9488;
+  --color-primary-hover: #0F766E;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #14B8A6;
+  --color-accent: #EA580C;
+  --color-accent-hover: #C2410C;
+  --color-on-accent: #FFFFFF;
+
+  --color-background: #F0FDFA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F1F5F9;
+  --color-foreground: #0F172A;
+  --color-muted-foreground: #475569;
+  --color-border: #CBD5E1;
+  --color-border-teal: #99F6E4;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #0D9488;
+}
+
+[data-theme='dark'] {
+  --color-primary: #14B8A6;
+  --color-primary-hover: #2DD4BF;
+  --color-on-primary: #042F2E;
+  --color-secondary: #0D9488;
+  --color-accent: #F97316;
+  --color-accent-hover: #FB923C;
+  --color-on-accent: #0F172A;
+
+  --color-background: #0B1318;
+  --color-surface: #111C22;
+  --color-surface-muted: #182730;
+  --color-foreground: #F1F5F9;
+  --color-muted-foreground: #94A3B8;
+  --color-border: #1E2E36;
+  --color-border-teal: #115E59;
+  --color-destructive: #EF4444;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #14B8A6;
+}

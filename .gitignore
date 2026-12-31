@@ -1,0 +1,8 @@
+node_modules/
+dist/
+src-tauri/target/
+*.local
+.superpowers/
+LichNhacViec-Pro-Setup-v2.5.3.exe
+.DS_Store
+Thumbs.db
