@@ -649,10 +649,10 @@ impl Database {
     pub fn rollover_overdue_tasks(&self, today_ymd: &str) -> Result<usize, String> {
         let conn = self.conn.lock().map_err(|_| "DB lock poisoned")?;
         let mut stmt = conn
-            .prepare("SELECT id, due_at FROM tasks WHERE deleted_at IS NULL AND status != 'done' AND due_at IS NOT NULL AND substr(due_at, 1, 10) < ?1")
+            .prepare("SELECT id, due_at, remind_at FROM tasks WHERE deleted_at IS NULL AND status != 'done' AND due_at IS NOT NULL AND substr(due_at, 1, 10) < ?1")
             .map_err(|e| e.to_string())?;
-        let overdue: Vec<(String, String)> = stmt
-            .query_map(params![today_ymd], |r| Ok((r.get(0)?, r.get(1)?)))
+        let overdue: Vec<(String, String, Option<String>)> = stmt
+            .query_map(params![today_ymd], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .map_err(|e| e.to_string())?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| e.to_string())?;
@@ -660,12 +660,22 @@ impl Database {
 
         let now = Utc::now().to_rfc3339();
         let count = overdue.len();
-        for (id, old_due) in overdue {
-            let time_part = if old_due.len() >= 19 { &old_due[10..19] } else { "T17:00:00" };
-            let new_due = format!("{today_ymd}{time_part}");
+        for (id, old_due, old_remind) in overdue {
+            let time_part: String = old_due.chars().skip(10).take(9).collect();
+            let suffix = if time_part.starts_with('T') && time_part.len() >= 6 {
+                time_part
+            } else {
+                "T17:00:00".to_string()
+            };
+            let new_due = format!("{today_ymd}{suffix}");
+            let new_remind = old_remind.map(|rm| {
+                let rt: String = rm.chars().skip(10).take(9).collect();
+                let rs = if rt.starts_with('T') && rt.len() >= 6 { rt } else { "T16:30:00".to_string() };
+                format!("{today_ymd}{rs}")
+            });
             conn.execute(
-                "UPDATE tasks SET due_at=?1, updated_at=?2 WHERE id=?3",
-                params![new_due, now, id],
+                "UPDATE tasks SET due_at=?1, remind_at=?2, snoozed_until=NULL, updated_at=?3 WHERE id=?4",
+                params![new_due, new_remind, now, id],
             )
             .map_err(|e| e.to_string())?;
         }

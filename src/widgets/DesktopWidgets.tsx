@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Pause, Play, RotateCcw, Sparkles, Video } from 'lucide-react';
-import { api } from '../lib/tauri';
+import { CheckCircle2, Circle, Pause, Play, RotateCcw, Sparkles, Video, X } from 'lucide-react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { api, isTauri } from '../lib/tauri';
 import { playAlarmChime } from '../lib/sound';
 import { extractMeetingUrl } from '../components/DailyBriefingBar';
 import type {
@@ -38,58 +39,24 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
 
   const [pomoSec, setPomoSec] = useState(POMO_TOTAL);
   const [pomoRunning, setPomoRunning] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 20_000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (widgetType === 'dynamic-pill') {
+      document.documentElement.classList.add('widget-transparent');
+      return () => document.documentElement.classList.remove('widget-transparent');
+    }
+  }, [widgetType]);
 
   const loadAll = async () => {
     const now = new Date();
     const ymd = todayYmd();
-
-  // 0. Dynamic Pill Widget — Live countdown to next meeting + 1-click Join
-  if (widgetType === 'dynamic-pill') {
-    const nowMs = Date.now();
-    const upcoming = events
-      .filter((e) => e.startAt.startsWith(ymd))
-      .map((e) => ({ ev: e, ms: new Date(e.startAt).getTime() }))
-      .filter((x) => !Number.isNaN(x.ms) && x.ms >= nowMs - 15 * 60_000)
-      .sort((a, b) => a.ms - b.ms)[0];
-
-    const meetingUrl = upcoming ? extractMeetingUrl(upcoming.ev) : null;
-    const diffMin = upcoming ? Math.round((upcoming.ms - nowMs) / 60_000) : null;
-
-    return (
-      <div
-        data-tauri-drag-region
-        style={{ opacity: config?.opacity ?? 0.96 }}
-        className="widget-glass flex h-screen w-screen items-center justify-between gap-2.5 rounded-full border border-[var(--color-primary)]/40 px-4 text-xs text-[var(--color-foreground)] select-none"
-      >
-        <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-accent)] shrink-0 animate-pulse" />
-          {upcoming ? (
-            <div className="truncate">
-              <span className="font-bold text-[var(--color-primary)]">
-                {diffMin !== null && diffMin > 0 ? `Còn ${diffMin}p` : 'Đang diễn ra'}
-              </span>
-              <span className="mx-1.5 opacity-50">•</span>
-              <span className="font-semibold">{upcoming.ev.title}</span>
-            </div>
-          ) : (
-            <span className="truncate font-medium text-[var(--color-muted-foreground)]">
-              ICTC • Hôm nay còn {tasks.filter((t) => t.status !== 'done').length} đầu việc
-            </span>
-          )}
-        </div>
-        {meetingUrl && (
-          <button
-            type="button"
-            onClick={() => api.openPathOrUrl(meetingUrl).catch(() => {})}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-primary-hover)]"
-          >
-            <Video className="h-3 w-3" aria-hidden="true" /> Vào họp
-          </button>
-        )}
-      </div>
-    );
-  }
-    const [widgets, dInfo, mDays, evs, tks, nts, cds] = await Promise.all([
+    const results = await Promise.allSettled([
       api.listWidgets(),
       api.getLunarDay(ymd),
       api.getLunarMonth(now.getFullYear(), now.getMonth() + 1),
@@ -98,15 +65,17 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
       api.listNotes(),
       api.listCountdowns(),
     ]);
-    setConfig(
-      widgets.find((w) => w.widgetId === widgetId || w.widgetType === widgetType) ?? null,
-    );
-    setDayInfo(dInfo);
-    setMonthDays(mDays);
-    setEvents(evs);
-    setTasks(tks);
-    setNotes(nts);
-    setCountdowns(cds);
+    if (results[0].status === 'fulfilled') {
+      setConfig(
+        results[0].value.find((w) => w.widgetId === widgetId || w.widgetType === widgetType) ?? null,
+      );
+    }
+    if (results[1].status === 'fulfilled') setDayInfo(results[1].value);
+    if (results[2].status === 'fulfilled') setMonthDays(results[2].value);
+    if (results[3].status === 'fulfilled') setEvents(results[3].value);
+    if (results[4].status === 'fulfilled') setTasks(results[4].value);
+    if (results[5].status === 'fulfilled') setNotes(results[5].value);
+    if (results[6].status === 'fulfilled') setCountdowns(results[6].value);
   };
 
   useEffect(() => {
@@ -141,7 +110,7 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
 
   // 0. Dynamic Pill Widget — Live countdown to next meeting + 1-click Join
   if (widgetType === 'dynamic-pill') {
-    const nowMs = Date.now();
+    const nowMs = nowTick;
     const upcoming = events
       .filter((e) => e.startAt.startsWith(ymd))
       .map((e) => ({ ev: e, ms: new Date(e.startAt).getTime() }))
@@ -155,9 +124,9 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
       <div
         data-tauri-drag-region
         style={{ opacity: config?.opacity ?? 0.96 }}
-        className="widget-glass flex h-screen w-screen items-center justify-between gap-2.5 rounded-full border border-[var(--color-primary)]/40 px-4 text-xs text-[var(--color-foreground)] select-none"
+        className="widget-glass flex h-screen w-screen items-center justify-between gap-2 rounded-full border border-[var(--color-primary)]/40 px-4 text-xs text-[var(--color-foreground)] select-none"
       >
-        <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
+        <div data-tauri-drag-region className="pointer-events-none flex items-center gap-2 min-w-0">
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-accent)] shrink-0 animate-pulse" />
           {upcoming ? (
             <div className="truncate">
@@ -173,15 +142,28 @@ export function DesktopWidgetRoute({ widgetType, widgetId }: DesktopWidgetRouteP
             </span>
           )}
         </div>
-        {meetingUrl && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {meetingUrl && (
+            <button
+              type="button"
+              onClick={() => api.openPathOrUrl(meetingUrl).catch(() => {})}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              <Video className="h-3 w-3" aria-hidden="true" /> Vào họp
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => api.openPathOrUrl(meetingUrl).catch(() => {})}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-primary-hover)]"
+            aria-label="Ẩn Dynamic Pill"
+            onClick={async () => {
+              if (config) await api.updateWidgetConfig({ ...config, visible: false }).catch(() => {});
+              if (isTauri()) await getCurrentWindow().hide().catch(() => {});
+            }}
+            className="rounded-full p-1 text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)]"
           >
-            <Video className="h-3 w-3" aria-hidden="true" /> Vào họp
+            <X className="h-3.5 w-3.5" />
           </button>
-        )}
+        </div>
       </div>
     );
   }

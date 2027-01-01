@@ -30,6 +30,7 @@ pub fn open_or_sync_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result
         .position(cfg.x as f64, cfg.y as f64)
         .decorations(false)
         .transparent(true)
+        .shadow(false)
         .skip_taskbar(true)
         .always_on_top(cfg.always_on_top)
         .resizable(true)
@@ -60,7 +61,7 @@ pub fn open_or_sync_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result
             }
         }
         tauri::WindowEvent::Resized(size) => {
-            if size.width < 120 || size.height < 120 {
+            if size.width < 120 || size.height < 40 {
                 return;
             }
             let scale = win_clone.scale_factor().unwrap_or(1.0);
@@ -108,6 +109,7 @@ pub fn open_alarm_popup(app: &AppHandle, alarm: &DueAlarm) -> Result<(), String>
         .center()
         .decorations(false)
         .transparent(true)
+        .shadow(false)
         .always_on_top(true)
         .resizable(false)
         .build()
@@ -134,6 +136,7 @@ pub fn toggle_quick_capture_window(app: &AppHandle) -> Result<(), String> {
         .center()
         .decorations(false)
         .transparent(true)
+        .shadow(false)
         .skip_taskbar(true)
         .always_on_top(true)
         .resizable(false)

@@ -35,8 +35,15 @@ export function AlarmPopupWindow({ alarmId }: { alarmId?: string }) {
 
   if (!alarm) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-xs">
-        Đang tải thông báo nhắc việc...
+      <div className="widget-glass flex h-screen w-screen flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--color-border)] p-4 text-xs">
+        <span>Không còn thông báo nhắc việc nào.</span>
+        <button
+          type="button"
+          onClick={closeWin}
+          className="rounded-lg bg-[var(--color-primary)] px-3 py-1.5 font-semibold text-white"
+        >
+          Đóng
+        </button>
       </div>
     );
   }

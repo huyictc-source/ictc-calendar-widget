@@ -47,11 +47,11 @@ export function WidgetShell({
         >
           <GripHorizontal
             aria-hidden="true"
-            className="h-3.5 w-3.5 text-[var(--color-muted-foreground)] shrink-0"
+            className="pointer-events-none h-3.5 w-3.5 text-[var(--color-muted-foreground)] shrink-0"
           />
-          <span className="truncate">{title}</span>
+          <span className="pointer-events-none truncate">{title}</span>
           {widgetConfig?.alwaysOnTop && (
-            <Pin aria-hidden="true" className="h-3 w-3 text-[var(--color-primary)] shrink-0" />
+            <Pin aria-hidden="true" className="pointer-events-none h-3 w-3 text-[var(--color-primary)] shrink-0" />
           )}
         </div>
         <button

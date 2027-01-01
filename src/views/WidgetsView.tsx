@@ -63,6 +63,15 @@ export function WidgetsView({ license }: WidgetsViewProps) {
 
   useEffect(() => {
     load().catch(() => {});
+    let unlisten: (() => void) | null = null;
+    api.onDataChanged(() => {
+      load().catch(() => {});
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
   }, []);
 
   const updateWidget = async (next: WidgetConfig) => {

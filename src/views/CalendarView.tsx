@@ -73,6 +73,17 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
   );
 
   const prevMonth = () => {
+    if (viewMode === 'year') {
+      setYear((y) => y - 1);
+      return;
+    }
+    if (viewMode === 'week') {
+      const dt = new Date(selectedYearNum, selectedMonthNum - 1, selectedDayNum - 7);
+      setYear(dt.getFullYear());
+      setMonth(dt.getMonth() + 1);
+      setSelectedDate(toYmd(dt));
+      return;
+    }
     if (month === 1) {
       setYear((y) => y - 1);
       setMonth(12);
@@ -81,6 +92,17 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
     }
   };
   const nextMonth = () => {
+    if (viewMode === 'year') {
+      setYear((y) => y + 1);
+      return;
+    }
+    if (viewMode === 'week') {
+      const dt = new Date(selectedYearNum, selectedMonthNum - 1, selectedDayNum + 7);
+      setYear(dt.getFullYear());
+      setMonth(dt.getMonth() + 1);
+      setSelectedDate(toYmd(dt));
+      return;
+    }
     if (month === 12) {
       setYear((y) => y + 1);
       setMonth(1);

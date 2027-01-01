@@ -146,9 +146,9 @@ fn cmd_list_widgets(db: State<Database>) -> Result<Vec<WidgetConfig>, String> {
 }
 
 #[tauri::command]
-fn cmd_update_widget_config(
+async fn cmd_update_widget_config(
     app: AppHandle,
-    db: State<Database>,
+    db: State<'_, Database>,
     config: WidgetConfig,
 ) -> Result<(), String> {
     if config.visible {
@@ -248,9 +248,9 @@ fn cmd_activate_license(
 }
 
 #[tauri::command]
-fn cmd_clear_license(
+async fn cmd_clear_license(
     app: AppHandle,
-    db: State<Database>,
+    db: State<'_, Database>,
 ) -> Result<LicenseStatusResponse, String> {
     let res = clear_license(&db)?;
     if let Ok(widgets) = db.list_widgets() {
@@ -354,12 +354,18 @@ fn cmd_open_path_or_url(target: String) -> Result<(), String> {
     if trimmed.is_empty() {
         return Err("Đường dẫn trống.".into());
     }
+    let is_http = trimmed.starts_with("https://") || trimmed.starts_with("http://");
+    let is_local_file = std::path::Path::new(trimmed).exists();
+    if !is_http && !is_local_file {
+        return Err("Chỉ cho phép mở đường dẫn web (http/https) hoặc tệp cục bộ hợp lệ.".into());
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", trimmed])
+        // Use rundll32 FileProtocolHandler directly (no cmd.exe shell parsing -> safe with '&' in Teams/Zoom URLs)
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|e| format!("Không thể mở ({trimmed}): {e}"))?;
@@ -373,7 +379,7 @@ fn cmd_open_path_or_url(target: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn cmd_toggle_quick_capture(app: AppHandle) -> Result<(), String> {
+async fn cmd_toggle_quick_capture(app: AppHandle) -> Result<(), String> {
     windows::toggle_quick_capture_window(&app)
 }
 
@@ -436,7 +442,7 @@ fn cmd_dismiss_alarm(pending: State<PendingAlarms>, alarm_id: String) {
 }
 
 #[tauri::command]
-fn cmd_test_alarm(app: AppHandle, pending: State<PendingAlarms>) -> Result<(), String> {
+async fn cmd_test_alarm(app: AppHandle, pending: State<'_, PendingAlarms>) -> Result<(), String> {
     let alarm = DueAlarm {
         id: uuid::Uuid::new_v4().to_string(),
         target_type: "task".into(),
@@ -483,7 +489,10 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
                     if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        let _ = windows::toggle_quick_capture_window(app);
+                        let app_handle = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = windows::toggle_quick_capture_window(&app_handle);
+                        });
                     }
                 })
                 .build(),
@@ -506,10 +515,17 @@ pub fn run() {
                 let _ = license::enforce_plan_limits(&db, &Plan::from_str_lossy(&lic.state.plan));
             }
 
-            windows::restore_visible_widgets(app.handle(), &db);
-
             app.manage(db);
             app.manage(PendingAlarms(Mutex::new(Vec::new())));
+
+            // Restore visible desktop widgets off the main UI thread (prevents Windows WebView2 deadlock)
+            let restore_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+                if let Some(db) = restore_handle.try_state::<Database>() {
+                    windows::restore_visible_widgets(&restore_handle, &db);
+                }
+            });
 
             // System Tray setup
             let open_item = MenuItem::with_id(app, "open_hub", "Mở ICTC Calendar Widget", true, None::<&str>)?;
@@ -537,47 +553,56 @@ pub fn run() {
                         }
                     }
                     "quick_capture" => {
-                        let _ = windows::toggle_quick_capture_window(app);
+                        let app_h = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = windows::toggle_quick_capture_window(&app_h);
+                        });
                     }
                     "unlock_widgets" => {
-                        if let Some(db) = app.try_state::<Database>() {
-                            if let Ok(widgets) = db.list_widgets() {
-                                for mut w in widgets {
-                                    if w.locked {
-                                        w.locked = false;
-                                        let _ = db.upsert_widget(&w);
-                                        let _ = windows::open_or_sync_widget_window(app, &w);
+                        let app_h = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Some(db) = app_h.try_state::<Database>() {
+                                if let Ok(widgets) = db.list_widgets() {
+                                    for mut w in widgets {
+                                        if w.locked {
+                                            w.locked = false;
+                                            let _ = db.upsert_widget(&w);
+                                            let _ = windows::open_or_sync_widget_window(&app_h, &w);
+                                        }
                                     }
+                                    emit_data_changed(&app_h);
                                 }
-                                emit_data_changed(app);
                             }
-                        }
+                        });
                     }
                     "toggle_widgets" => {
-                        if let Some(db) = app.try_state::<Database>() {
-                            if let Ok(widgets) = db.list_widgets() {
-                                let any_visible = widgets.iter().any(|w| w.visible);
-                                let max_w = get_effective_license_status(&db)
-                                    .map(|l| l.entitlements.max_widgets)
-                                    .unwrap_or(2);
-                                let mut shown = 0usize;
-                                for mut w in widgets {
-                                    if any_visible {
-                                        if w.visible {
-                                            w.visible = false;
+                        let app_h = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Some(db) = app_h.try_state::<Database>() {
+                                if let Ok(widgets) = db.list_widgets() {
+                                    let any_visible = widgets.iter().any(|w| w.visible);
+                                    let max_w = get_effective_license_status(&db)
+                                        .map(|l| l.entitlements.max_widgets)
+                                        .unwrap_or(2);
+                                    let mut shown = 0usize;
+                                    for mut w in widgets {
+                                        if any_visible {
+                                            if w.visible {
+                                                w.visible = false;
+                                                let _ = db.upsert_widget(&w);
+                                                let _ = windows::open_or_sync_widget_window(&app_h, &w);
+                                            }
+                                        } else if shown < max_w {
+                                            w.visible = true;
+                                            shown += 1;
                                             let _ = db.upsert_widget(&w);
-                                            let _ = windows::open_or_sync_widget_window(app, &w);
+                                            let _ = windows::open_or_sync_widget_window(&app_h, &w);
                                         }
-                                    } else if shown < max_w {
-                                        w.visible = true;
-                                        shown += 1;
-                                        let _ = db.upsert_widget(&w);
-                                        let _ = windows::open_or_sync_widget_window(app, &w);
                                     }
+                                    emit_data_changed(&app_h);
                                 }
-                                emit_data_changed(app);
                             }
-                        }
+                        });
                     }
                     "quit" => {
                         app.exit(0);
