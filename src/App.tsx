@@ -26,7 +26,9 @@ import { DesktopWidgetRoute } from './widgets/DesktopWidgets';
 import { AlarmPopupWindow } from './windows/AlarmPopupWindow';
 
 function parseHashRoute() {
-  const hash = window.location.hash.replace(/^#\/?/, '');
+  const injected = (window as unknown as { __ICTC_ROUTE__?: string }).__ICTC_ROUTE__;
+  const raw = injected || window.location.hash || '';
+  const hash = raw.replace(/^#\/?/, '');
   const parts = hash.split('/').filter(Boolean);
   if (parts[0] === 'widget' && parts[1]) {
     return { kind: 'widget' as const, widgetType: parts[1], widgetId: parts[2] };

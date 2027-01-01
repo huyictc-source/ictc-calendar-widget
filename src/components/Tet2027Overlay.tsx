@@ -41,10 +41,10 @@ export function Tet2027Overlay() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-20 overflow-hidden select-none"
     >
-      {/* Compact Top-Right Corner Mai Accent (never covers header buttons) */}
+      {/* Compact Top-Right Corner Mai Accent positioned below top header bar so it never touches "+ Thêm nhanh" */}
       <svg
         viewBox="0 0 220 120"
-        className="absolute right-0 top-0 w-32 md:w-36 opacity-75"
+        className="absolute right-0 top-14 w-28 md:w-32 opacity-70"
         fill="none"
       >
         <path

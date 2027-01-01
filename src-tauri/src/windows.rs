@@ -21,8 +21,10 @@ pub fn open_or_sync_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result
         return Ok(());
     }
 
-    let url_hash = format!("index.html#/widget/{}/{}", cfg.widget_type, cfg.widget_id);
-    let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url_hash.into()))
+    let route_hash = format!("#/widget/{}/{}", cfg.widget_type, cfg.widget_id);
+    let init_script = format!("window.__ICTC_ROUTE__ = {:?};", route_hash);
+    let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .initialization_script(&init_script)
         .title(&cfg.title)
         .inner_size(cfg.width as f64, cfg.height as f64)
         .position(cfg.x as f64, cfg.y as f64)
@@ -97,8 +99,10 @@ pub fn open_alarm_popup(app: &AppHandle, alarm: &DueAlarm) -> Result<(), String>
         let _ = win.set_focus();
         return Ok(());
     }
-    let route = format!("index.html#/alarm/{}", alarm.id);
-    WebviewWindowBuilder::new(app, &label, WebviewUrl::App(route.into()))
+    let route_hash = format!("#/alarm/{}", alarm.id);
+    let init_script = format!("window.__ICTC_ROUTE__ = {:?};", route_hash);
+    WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .initialization_script(&init_script)
         .title("Nhắc việc — ICTC Calendar Widget")
         .inner_size(390.0, 250.0)
         .center()
@@ -122,7 +126,9 @@ pub fn toggle_quick_capture_window(app: &AppHandle) -> Result<(), String> {
         }
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, "quick-capture", WebviewUrl::App("index.html#/quick-capture".into()))
+    let init_script = "window.__ICTC_ROUTE__ = \"#/quick-capture\";";
+    WebviewWindowBuilder::new(app, "quick-capture", WebviewUrl::App("index.html".into()))
+        .initialization_script(init_script)
         .title("Nhập nhanh — ICTC Calendar Widget")
         .inner_size(580.0, 148.0)
         .center()
