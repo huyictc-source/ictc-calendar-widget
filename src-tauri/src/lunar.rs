@@ -282,10 +282,19 @@ pub fn next_lunar_occurrence(
             None
         }
         _ => {
-            let resolved = lunar_to_solar(lunar_day, lunar_month, base_lunar.year, is_leap)
-                .or_else(|| lunar_to_solar(lunar_day, lunar_month, base_lunar.year + 1, is_leap))
-                .or_else(|| lunar_to_solar(lunar_day, lunar_month, base_lunar.year, false));
-            resolved.and_then(|(d, mo, yr)| NaiveDate::from_ymd_opt(yr, mo, d))
+            for dy in 0..=2 {
+                let target_year = base_lunar.year + dy;
+                let resolved = lunar_to_solar(lunar_day, lunar_month, target_year, is_leap)
+                    .or_else(|| lunar_to_solar(lunar_day, lunar_month, target_year, false));
+                if let Some((d, mo, yr)) = resolved {
+                    if let Some(cand) = NaiveDate::from_ymd_opt(yr, mo, d) {
+                        if cand >= after_solar {
+                            return Some(cand);
+                        }
+                    }
+                }
+            }
+            None
         }
     }
 }

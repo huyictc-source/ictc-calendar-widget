@@ -200,3 +200,22 @@ export interface UpdateCheckResult {
   channel: string;
   endpoint: string;
 }
+
+export interface FreeSlot {
+  date: string;
+  weekdayLabel: string;
+  startTime: string;
+  endTime: string;
+  durationMin: number;
+}
+
+export interface WeeklyReportResponse {
+  weekRange: string;
+  totalEvents: number;
+  ictcEvents: number;
+  completedTasks: number;
+  activeTasks: number;
+  overdueTasks: number;
+  markdown: string;
+  usedLlm: boolean;
+}

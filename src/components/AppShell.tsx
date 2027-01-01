@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bot,
   CalendarDays,
   CheckSquare,
   CloudCog,
@@ -14,7 +15,7 @@ import {
 import type { LicenseStatusResponse } from '../types/models';
 import { parseVietnameseQuickAdd, type ParsedQuickItem } from '../lib/nlpVietnamese';
 
-export type HubTab = 'calendar' | 'tasks' | 'sync' | 'widgets' | 'settings';
+export type HubTab = 'calendar' | 'tasks' | 'ai' | 'sync' | 'widgets' | 'settings';
 
 export type ResolvedTheme = 'light' | 'dark' | 'tet2027';
 
@@ -39,8 +40,9 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'calendar', label: 'Lịch Vạn Niên', desc: 'Dương & Âm lịch VN', icon: CalendarDays },
   { id: 'tasks', label: 'Nhắc Việc', desc: 'Đầu việc & Checklist', icon: CheckSquare },
-  { id: 'sync', label: 'Kết nối ICTC', desc: 'API & iCal Sync', icon: CloudCog },
-  { id: 'widgets', label: 'Desktop Widgets', desc: '6 tiện ích nổi', icon: LayoutGrid },
+  { id: 'ai', label: 'Trợ lý AI ICTC', desc: 'Báo cáo tuần & Giờ rảnh', icon: Bot },
+  { id: 'sync', label: 'Kết nối ICTC', desc: 'ICTC API & Gmail', icon: CloudCog },
+  { id: 'widgets', label: 'Desktop Widgets', desc: '7 tiện ích nổi', icon: LayoutGrid },
   { id: 'settings', label: 'Cài đặt & Bản quyền', desc: 'License & Update', icon: Settings },
 ];
 
@@ -123,7 +125,7 @@ export function AppShell({
               >
                 {plan === 'enterprise' ? 'Enterprise' : plan.toUpperCase()}
               </span>
-              <span className="text-[11px] text-[var(--color-muted-foreground)]">v1.1.4</span>
+              <span className="text-[11px] text-[var(--color-muted-foreground)]">v2.0.0</span>
             </div>
           </div>
         </div>

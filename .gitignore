@@ -5,6 +5,7 @@ src-tauri/target/
 *.pem
 *.key
 *.key.pub
+.license-ledger.json
 .superpowers/
 LichNhacViec-Pro-Setup-v2.5.3.exe
 .DS_Store

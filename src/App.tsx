@@ -19,6 +19,7 @@ import type {
 } from './types/models';
 import { CalendarView } from './views/CalendarView';
 import { TasksView } from './views/TasksView';
+import { AiAssistantView } from './views/AiAssistantView';
 import { SyncView } from './views/SyncView';
 import { WidgetsView } from './views/WidgetsView';
 import { SettingsView } from './views/SettingsView';
@@ -86,9 +87,10 @@ export default function App() {
         const map: Record<string, HubTab> = {
           '1': 'calendar',
           '2': 'tasks',
-          '3': 'sync',
-          '4': 'widgets',
-          '5': 'settings',
+          '3': 'ai',
+          '4': 'sync',
+          '5': 'widgets',
+          '6': 'settings',
         };
         if (map[e.key]) {
           e.preventDefault();
@@ -119,26 +121,47 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    refreshAll().catch(() => {});
+    let cancelled = false;
     let unlistenData: (() => void) | null = null;
     let unlistenUpdate: (() => void) | null = null;
-    api.onDataChanged(() => {
+
+    if (route.kind === 'hub') {
       refreshAll().catch(() => {});
-    }).then((fn) => {
-      unlistenData = fn;
-    });
-    if (isTauri()) {
-      listen<UpdateCheckResult>('update-available', (ev) => {
-        setAvailableUpdate(ev.payload);
+      api.onDataChanged(() => {
+        if (!cancelled) refreshAll().catch(() => {});
       }).then((fn) => {
-        unlistenUpdate = fn;
+        if (cancelled) fn();
+        else unlistenData = fn;
+      });
+      if (isTauri()) {
+        listen<UpdateCheckResult>('update-available', (ev) => {
+          if (!cancelled) setAvailableUpdate(ev.payload);
+        }).then((fn) => {
+          if (cancelled) fn();
+          else unlistenUpdate = fn;
+        });
+      }
+    } else {
+      // Secondary windows only need theme settings (avoids duplicating Hub IPC fetches)
+      api.getSettings().then((s) => {
+        if (!cancelled) setSettings(s);
+      }).catch(() => {});
+      api.onDataChanged(() => {
+        api.getSettings().then((s) => {
+          if (!cancelled) setSettings(s);
+        }).catch(() => {});
+      }).then((fn) => {
+        if (cancelled) fn();
+        else unlistenData = fn;
       });
     }
+
     return () => {
+      cancelled = true;
       if (unlistenData) unlistenData();
       if (unlistenUpdate) unlistenUpdate();
     };
-  }, [refreshAll]);
+  }, [refreshAll, route.kind]);
 
   const systemDark =
     typeof window !== 'undefined' &&
@@ -304,6 +327,9 @@ export default function App() {
         )}
         {activeTab === 'tasks' && (
           <TasksView tasks={tasks} onRefresh={refreshAll} onNotify={notify} />
+        )}
+        {activeTab === 'ai' && (
+          <AiAssistantView tasks={tasks} onRefresh={refreshAll} onNotify={notify} />
         )}
         {activeTab === 'sync' && (
           <SyncView license={license} onRefreshData={refreshAll} />

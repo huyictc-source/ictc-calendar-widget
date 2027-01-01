@@ -117,16 +117,48 @@ pub struct DowngradeReport {
 }
 
 pub fn get_machine_id() -> String {
-    let host = std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "unknown-host".into());
-    let user = std::env::var("USERNAME")
-        .or_else(|_| std::env::var("USER"))
-        .unwrap_or_else(|_| "user".into());
+    // Prefer immutable Windows MachineGuid from registry; fallback to host+user hash
+    #[cfg(windows)]
+    let raw_id = {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let reg_out = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|txt| {
+                txt.lines()
+                    .find(|l| l.contains("MachineGuid"))
+                    .and_then(|l| l.split_whitespace().last())
+                    .map(|s| s.to_string())
+            });
+        reg_out.unwrap_or_else(|| {
+            let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "unknown-host".into());
+            let user = std::env::var("USERNAME").unwrap_or_else(|_| "user".into());
+            format!("{host}::{user}")
+        })
+    };
+    #[cfg(not(windows))]
+    let raw_id = {
+        let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "unknown-host".into());
+        let user = std::env::var("USER").unwrap_or_else(|_| "user".into());
+        format!("{host}::{user}")
+    };
+
     let mut hasher = Sha256::new();
-    hasher.update(format!("ictc-cal-widget::{host}::{user}"));
+    hasher.update(format!("ictc-cal-widget::{raw_id}"));
     let digest = hasher.finalize();
-    format!("ICTC-{:02X}{:02X}-{:02X}{:02X}-{:02X}{:02X}", digest[0], digest[1], digest[2], digest[3], digest[4], digest[5])
+    format!(
+        "ICTC-{:02X}{:02X}-{:02X}{:02X}-{:02X}{:02X}",
+        digest[0], digest[1], digest[2], digest[3], digest[4], digest[5]
+    )
 }
 
 pub fn verify_license_key(

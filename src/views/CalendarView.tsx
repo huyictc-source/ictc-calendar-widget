@@ -340,6 +340,25 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
                     <div
                       key={ymdStr}
                       onClick={() => setSelectedDate(ymdStr)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={async (e) => {
+                        e.preventDefault();
+                        const taskId = e.dataTransfer.getData('text/ictc-task-id');
+                        if (!taskId) return;
+                        const tk = tasks.find((x) => x.id === taskId);
+                        if (!tk) return;
+                        const timePart = tk.dueAt && tk.dueAt.length >= 16 ? tk.dueAt.slice(11, 16) : '09:00';
+                        const newIso = `${ymdStr}T${timePart}:00`;
+                        await api.upsertTask({
+                          ...tk,
+                          dueAt: newIso,
+                          remindAt: newIso,
+                          snoozedUntil: null,
+                          updatedAt: new Date().toISOString(),
+                        });
+                        await onRefresh();
+                        onNotify?.('success', `Đã xếp "${tk.title}" vào ngày ${ymdStr}.`);
+                      }}
                       className={`flex flex-col rounded-xl border p-2.5 cursor-pointer transition-colors ${
                         isSelected
                           ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
@@ -541,7 +560,10 @@ export function CalendarView({ events, tasks, onRefresh, onNotify }: CalendarVie
             {dayTasks.map((tk) => (
               <div
                 key={tk.id}
-                className="rounded-xl border border-[var(--color-border)] border-l-4 border-l-[var(--color-accent)] bg-[var(--color-surface)] p-2.5 text-xs"
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData('text/ictc-task-id', tk.id)}
+                title="Kéo thả vào cột ngày trong Lịch Tuần để đổi lịch nhanh"
+                className="rounded-xl border border-[var(--color-border)] border-l-4 border-l-[var(--color-accent)] bg-[var(--color-surface)] p-2.5 text-xs cursor-grab active:cursor-grabbing"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span

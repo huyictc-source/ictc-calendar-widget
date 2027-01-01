@@ -7,6 +7,7 @@ import type {
   CountdownItem,
   DayCalendarInfo,
   DueAlarm,
+  FreeSlot,
   ImportSummary,
   LicenseStatusResponse,
   StickyNote,
@@ -14,6 +15,7 @@ import type {
   SyncSource,
   TaskItem,
   UpdateCheckResult,
+  WeeklyReportResponse,
   WidgetConfig,
 } from '../types/models';
 
@@ -202,6 +204,20 @@ export const api = {
   // Updater
   checkUpdate: (): Promise<UpdateCheckResult> => invoke('cmd_check_update'),
   installUpdate: (): Promise<void> => invoke('cmd_install_update'),
+
+  // AI & Smart Scheduling (v2.0)
+  findFreeSlots: (minDurationMin = 60): Promise<FreeSlot[]> =>
+    isTauri() ? invoke('cmd_find_free_slots', { minDurationMin }) : Promise.resolve([]),
+  generateWeeklyReport: (
+    aiEndpoint?: string,
+    aiApiKey?: string,
+    aiModel?: string,
+  ): Promise<WeeklyReportResponse> =>
+    invoke('cmd_generate_weekly_report', {
+      aiEndpoint: aiEndpoint || null,
+      aiApiKey: aiApiKey || null,
+      aiModel: aiModel || null,
+    }),
 
   onDataChanged: (cb: () => void): Promise<() => void> =>
     isTauri() ? listen('data-changed', () => cb()) : Promise.resolve(() => {}),

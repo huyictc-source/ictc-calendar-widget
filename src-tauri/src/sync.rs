@@ -460,8 +460,24 @@ fn apply_synced_items(
         .map(|t| (t.id.clone(), t))
         .collect();
 
+    // Also check soft-deleted task IDs so locally deleted synced tasks are NOT resurrected
+    let deleted_task_ids: std::collections::HashSet<String> = {
+        let conn = db.conn.lock().map_err(|_| "DB lock poisoned")?;
+        let mut st = conn
+            .prepare("SELECT id FROM tasks WHERE deleted_at IS NOT NULL")
+            .map_err(|e| e.to_string())?;
+        let rows = st
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<std::collections::HashSet<_>, _>>()
+            .map_err(|e| e.to_string())?
+    };
+
     for t in tasks {
         let local_id = format!("{provider}:{}", t.external_id);
+        if deleted_task_ids.contains(&local_id) && !t.deleted {
+            continue;
+        }
         let prev = existing_tasks.get(&local_id);
         // Preserve local checklists, snooze, completed_at, and local 'done' completion state
         let preserved_status = match prev {

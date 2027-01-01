@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod crypto;
 pub mod db;
 pub mod license;
@@ -310,7 +311,32 @@ fn cmd_export_events_ics(db: State<Database>) -> Result<String, String> {
 
 #[tauri::command]
 fn cmd_write_text_file(path: String, content: String) -> Result<(), String> {
+    let lower = path.to_lowercase();
+    if !(lower.ends_with(".json") || lower.ends_with(".ics") || lower.ends_with(".md")) {
+        return Err("Chỉ cho phép lưu các định dạng tệp .json, .ics hoặc .md.".into());
+    }
     std::fs::write(&path, content).map_err(|e| format!("Không thể lưu file ({path}): {e}"))
+}
+
+#[tauri::command]
+fn cmd_find_free_slots(db: State<Database>, min_duration_min: Option<i32>) -> Result<Vec<ai::FreeSlot>, String> {
+    ai::find_free_slots(&db, Local::now().date_naive(), min_duration_min.unwrap_or(60))
+}
+
+#[tauri::command]
+async fn cmd_generate_weekly_report(
+    db: State<'_, Database>,
+    ai_endpoint: Option<String>,
+    ai_api_key: Option<String>,
+    ai_model: Option<String>,
+) -> Result<ai::WeeklyReportResponse, String> {
+    ai::generate_weekly_report(
+        &db,
+        ai_endpoint.as_deref(),
+        ai_api_key.as_deref(),
+        ai_model.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -772,6 +798,8 @@ pub fn run() {
             cmd_import_backup_json,
             cmd_export_events_ics,
             cmd_write_text_file,
+            cmd_find_free_slots,
+            cmd_generate_weekly_report,
             cmd_list_attachments,
             cmd_add_attachment,
             cmd_delete_attachment,
